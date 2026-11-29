@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>麻新充電器・讀取版</title>
+<style>
+  :root{
+    --bg:#f6f4ef; --card:#fff; --ink:#1d1d1f; --mute:#6e6e73; --line:#e3e0d8;
+    --ok:#1f8a4c; --warn:#b26a00; --bad:#c0392b; --accent:#0a66c2;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{ --bg:#141414; --card:#1f1f1f; --ink:#f2f2f2; --mute:#a0a0a5; --line:#333; --accent:#4ea1ff; }
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"PingFang TC","Noto Sans TC",sans-serif;
+    padding:env(safe-area-inset-top) 16px 32px;}
+  header{padding:18px 0 8px}
+  h1{font-size:22px;margin:0}
+  .sub{color:var(--mute);font-size:13px;margin-top:4px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin:12px 0}
+  button{font:inherit;font-size:17px;border:0;border-radius:12px;padding:14px 16px;width:100%;
+    background:var(--accent);color:#fff;font-weight:600}
+  button.ghost{background:transparent;color:var(--accent);border:1px solid var(--line);font-weight:500;font-size:15px;padding:10px}
+  button:disabled{opacity:.45}
+  .row{display:flex;gap:10px}
+  .row>*{flex:1}
+  .status{display:flex;align-items:center;gap:8px;font-size:15px}
+  .dot{width:10px;height:10px;border-radius:50%;background:var(--mute)}
+  .dot.on{background:var(--ok)} .dot.busy{background:var(--warn)} .dot.err{background:var(--bad)}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .metric{background:var(--bg);border-radius:12px;padding:12px}
+  .metric .k{font-size:12px;color:var(--mute)}
+  .metric .v{font-size:30px;font-weight:700;font-variant-numeric:tabular-nums;margin-top:2px}
+  .metric .v small{font-size:15px;font-weight:500;color:var(--mute);margin-left:2px}
+  .bar{height:10px;background:var(--line);border-radius:6px;overflow:hidden;margin-top:8px}
+  .bar>i{display:block;height:100%;width:0;background:var(--ok);transition:width .4s}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  td{padding:6px 4px;border-bottom:1px solid var(--line);vertical-align:top}
+  td:first-child{color:var(--mute);white-space:nowrap;width:1%}
+  code,pre{font-family:ui-monospace,Menlo,monospace;font-size:12px}
+  pre{white-space:pre-wrap;word-break:break-all;max-height:260px;overflow:auto;background:var(--bg);
+    border-radius:10px;padding:10px;margin:8px 0 0}
+  .note{font-size:13px;color:var(--mute);line-height:1.6}
+  .warnbox{border-color:var(--warn)}
+  h2{font-size:15px;margin:0 0 10px}
+</style>
+</head>
+<body>
+<header>
+  <h1>麻新充電器・讀取版</h1>
+  <div class="sub">SC-1000+／Mashin IBC 相容・只讀取，不會改變充電器設定</div>
+</header>
+
+<div class="card warnbox" id="unsupported" hidden>
+  <h2>這個瀏覽器不支援藍牙</h2>
+  <div class="note">iPhone 請用 App Store 的 <b>Bluefy</b> 瀏覽器開啟這個網址（Safari 不支援）。電腦請用 Chrome 或 Edge。</div>
+</div>
+
+<div class="card">
+  <div class="status"><span class="dot" id="dot"></span><span id="statusText">尚未連線</span></div>
+  <div class="row" style="margin-top:12px">
+    <button id="btnConnect">連線充電器</button>
+  </div>
+  <div class="row" style="margin-top:8px">
+    <button class="ghost" id="btnRefresh" disabled>重新讀取</button>
+    <button class="ghost" id="btnDisconnect" disabled>中斷連線</button>
+  </div>
+</div>
+
+<div class="card">
+  <h2>即時狀態</h2>
+  <div class="grid">
+    <div class="metric"><div class="k">電壓</div><div class="v" id="mV">--<small>V</small></div></div>
+    <div class="metric"><div class="k">電流</div><div class="v" id="mI">--<small>A</small></div></div>
+  </div>
+  <div class="metric" style="margin-top:10px">
+    <div class="k">充電進度</div>
+    <div class="v" id="mP">--<small>%</small></div>
+    <div class="bar"><i id="mBar"></i></div>
+  </div>
+  <table style="margin-top:10px">
+    <tr><td>機型</td><td id="tModel">--</td></tr>
+    <tr><td>模式代碼（fa01）</td><td id="tMode">--</td></tr>
+    <tr><td>累計值（fa02 第 7 欄 ÷100）</td><td id="tAcc">--</td></tr>
+    <tr><td>紀錄筆數</td><td id="tRec">--</td></tr>
+    <tr><td>最後更新</td><td id="tTime">--</td></tr>
+  </table>
+  <div class="note" style="margin-top:8px">「累計值」的單位還沒確認（可能是 Ah），請跟充電器面板比對後告訴我。</div>
+</div>
+
+<div class="card">
+  <h2>原始資料（除錯用）</h2>
+  <div class="note">測試時請按「複製紀錄」貼給 Claude，用來確認每個欄位的意思。</div>
+  <table id="rawTable" style="margin-top:8px"></table>
+  <pre id="log"></pre>
+  <div class="row" style="margin-top:8px">
+    <button class="ghost" id="btnCopy">複製紀錄</button>
+    <button class="ghost" id="btnClear">清除紀錄</button>
+  </div>
+</div>
+
+<div class="card">
+  <div class="note">
+    自用相容工具。協定由使用者自有的 Android 版 App 分析而來，尚在實機驗證中。<br>
+    本頁只呼叫藍牙「讀取」與「訂閱通知」，程式中沒有任何寫入指令。
+  </div>
+</div>
+
+<script>
+(() => {
+  const BASE = (nn) => `4448${nn}-4d61-7368-696e-4d617368696e`;
+  const SERVICE = BASE('fa00');
+  // 只讀取的特徵值；fa01–fa03 另外訂閱通知
+  const READS = ['fa16','fa01','fa02','fa03','fa04','fa05','fa15','fa17'];
+  const NOTIFY = ['fa01','fa02','fa03'];
+  const POLL_MS = 3000;
+
+  const $ = (id) => document.getElementById(id);
+  const logLines = [];
+  let device = null, server = null, service = null, chars = {}, pollTimer = null, busy = false;
+
+  if (!navigator.bluetooth) { $('unsupported').hidden = false; $('btnConnect').disabled = true; }
+
+  function setStatus(text, cls){ $('statusText').textContent = text; $('dot').className = 'dot ' + (cls||''); }
+  function ts(){ return new Date().toLocaleTimeString('zh-TW',{hour12:false}); }
+  function log(msg){
+    logLines.push(`[${ts()}] ${msg}`);
+    if (logLines.length > 400) logLines.shift();
+    $('log').textContent = logLines.slice(-80).join('\n');
+    $('log').scrollTop = $('log').scrollHeight;
+  }
+  const hex = (u8) => Array.from(u8, b => b.toString(16).padStart(2,'0')).join(' ');
+  const u16 = (u8,i) => u8[i] | (u8[i+1] << 8);
+  const u32 = (u8,i) => (u8[i] | (u8[i+1]<<8) | (u8[i+2]<<16) | (u8[i+3]<<24)) >>> 0;
+
+  const raw = {};
+  function showRaw(name, u8){
+    raw[name] = hex(u8);
+    $('rawTable').innerHTML = Object.keys(raw).sort().map(k => `<tr><td>${k}</td><td><code>${raw[k]}</code></td></tr>`).join('');
+  }
+
+  function parse(name, dv){
+    const u8 = new Uint8Array(dv.buffer, dv.byteOffset, dv.byteLength);
+    showRaw(name, u8);
+    log(`${name} (${u8.length}B): ${hex(u8)}`);
+    try {
+      if (name === 'fa02' && u8.length >= 14) {
+        const v = u16(u8,2)/100, a = u16(u8,4)/100, pct = u8[7];
+        $('mV').innerHTML = `${v.toFixed(2)}<small>V</small>`;
+        $('mI').innerHTML = `${a.toFixed(2)}<small>A</small>`;
+        $('mP').innerHTML = `${pct}<small>%</small>`;
+        $('mBar').style.width = Math.max(0, Math.min(100, pct)) + '%';
+        $('tAcc').textContent = (u32(u8,8)/100).toString();
+        $('tRec').textContent = u16(u8,12).toString();
+        $('tTime').textContent = ts();
+      } else if (name === 'fa01' && u8.length >= 6) {
+        $('tMode').textContent = `模式 ${u8[0]}／參數 ${u8[1]}／b2 ${u8[2]}／u16 ${u16(u8,3)}／旗標 ${u8[5]}`;
+      } else if (name === 'fa16' && u8.length >= 1) {
+        const nameStr = new TextDecoder().decode(u8.slice(1)).replace(/\0+$/,'').trim();
+        $('tModel').textContent = `${nameStr || '(無名稱)'}（ID ${u8[0]}）`;
+      }
+    } catch(e){ log(`解析 ${name} 失敗：${e.message}`); }
+  }
+
+  async function readOne(name){
+    const c = chars[name]; if (!c) return;
+    try { parse(name, await c.readValue()); }
+    catch(e){ log(`讀取 ${name} 失敗：${e.message}`); }
+  }
+
+  async function readAll(){
+    if (busy || !server || !server.connected) return;
+    busy = true;
+    for (const n of READS) await readOne(n);
+    busy = false;
+  }
+
+  async function poll(){
+    if (busy || !server || !server.connected) return;
+    busy = true;
+    await readOne('fa02');
+    busy = false;
+  }
+
+  async function connect(){
+    try {
+      setStatus('正在尋找充電器…', 'busy');
+      device = await navigator.bluetooth.requestDevice({
+        filters: [{ namePrefix: 'SC' }, { name: '0001' }, { services: [SERVICE] }],
+        optionalServices: [SERVICE]
+      });
+      log(`選擇裝置：${device.name || '(無名稱)'}`);
+      device.addEventListener('gattserverdisconnected', onDisconnected);
+      setStatus('連線中…', 'busy');
+      server = await device.gatt.connect();
+      service = await server.getPrimaryService(SERVICE);
+      log('已找到服務 ' + SERVICE);
+      chars = {};
+      const all = await service.getCharacteristics();
+      for (const c of all) {
+        const name = c.uuid.slice(4, 8);
+        chars[name] = c;
+        const p = c.properties;
+        log(`特徵值 ${name}：${[p.read&&'read',p.write&&'write',p.writeWithoutResponse&&'writeNR',p.notify&&'notify',p.indicate&&'indicate'].filter(Boolean).join(',')}`);
+      }
+      for (const n of NOTIFY) {
+        const c = chars[n];
+        if (c && (c.properties.notify || c.properties.indicate)) {
+          try {
+            c.addEventListener('characteristicvaluechanged', (ev) => parse(n, ev.target.value));
+            await c.startNotifications();
+            log(`已訂閱 ${n} 通知`);
+          } catch(e){ log(`訂閱 ${n} 失敗：${e.message}`); }
+        }
+      }
+      setStatus(`已連線：${device.name || '充電器'}`, 'on');
+      $('btnRefresh').disabled = false; $('btnDisconnect').disabled = false; $('btnConnect').disabled = true;
+      await readAll();
+      clearInterval(pollTimer); pollTimer = setInterval(poll, POLL_MS);
+    } catch(e){
+      log('連線失敗：' + e.message);
+      setStatus(e.name === 'NotFoundError' ? '已取消或找不到充電器' : '連線失敗：' + e.message, 'err');
+    }
+  }
+
+  function onDisconnected(){
+    clearInterval(pollTimer);
+    log('連線已中斷');
+    setStatus('連線已中斷', 'err');
+    $('btnRefresh').disabled = true; $('btnDisconnect').disabled = true; $('btnConnect').disabled = !navigator.bluetooth;
+  }
+
+  $('btnConnect').onclick = connect;
+  $('btnRefresh').onclick = readAll;
+  $('btnDisconnect').onclick = () => { if (device && device.gatt.connected) device.gatt.disconnect(); };
+  $('btnCopy').onclick = async () => {
+    const text = `UA: ${navigator.userAgent}\n` + Object.keys(raw).sort().map(k=>`${k}: ${raw[k]}`).join('\n') + '\n---\n' + logLines.join('\n');
+    try { await navigator.clipboard.writeText(text); $('btnCopy').textContent = '已複製 ✓'; }
+    catch { const t = document.createElement('textarea'); t.value = text; document.body.appendChild(t); t.select(); document.execCommand('copy'); t.remove(); $('btnCopy').textContent = '已複製 ✓'; }
+    setTimeout(()=> $('btnCopy').textContent = '複製紀錄', 1500);
+  };
+  $('btnClear').onclick = () => { logLines.length = 0; $('log').textContent = ''; };
+})();
+</script>
+</body>
+</html>
