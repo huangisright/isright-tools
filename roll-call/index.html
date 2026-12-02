@@ -24,6 +24,8 @@
     --paper-hair:#aab5bb;
     --paper-head:#eaefee;
     --paper-zebra:#f5f8f7;
+    --paper-hover:#eaf2f0;
+    --paper-on:#dcefe8;
   }
   @media (prefers-color-scheme: dark){
     :root:not([data-theme="light"]){
@@ -228,7 +230,19 @@
   .tally{display:flex;gap:7mm;flex-wrap:wrap;font-size:11pt}
   .tally span{display:inline-flex;align-items:flex-end;gap:1.5mm}
   .tally u{text-decoration:none;border-bottom:.8pt solid var(--paper-rule);min-width:14mm;display:inline-block;text-align:center;font-variant-numeric:tabular-nums}
-  .bx{display:inline-block;width:4.4mm;height:4.4mm;border:.9pt solid var(--paper-rule);background:var(--paper);vertical-align:middle;border-radius:.4mm}
+  .bx{display:inline-block;position:relative;width:4.4mm;height:4.4mm;border:.9pt solid var(--paper-rule);background:var(--paper);vertical-align:middle;border-radius:.4mm}
+  .bxl{display:inline-flex;position:relative;cursor:pointer}
+  .bxl input{position:absolute;opacity:0;width:100%;height:100%;margin:0;cursor:pointer}
+  .chk:checked + .bx::after{content:"";position:absolute;left:1.35mm;top:.15mm;width:1.5mm;height:3mm;border:solid var(--paper-ink);border-width:0 .65mm .65mm 0;transform:rotate(45deg)}
+  .chk:focus-visible + .bx{outline:2px solid var(--focus);outline-offset:1px}
+  .bar-actions{display:flex;gap:8px}
+  .btn.sm{padding:5px 11px;font-size:12.5px}
+  @media screen{
+    table.roll tbody tr.tick-row{cursor:pointer}
+    table.roll tbody tr.tick-row:hover td{background:var(--paper-hover)}
+    table.roll tbody tr.tick-row.on td{background:var(--paper-on)}
+    .bxl:hover .bx{border-color:var(--accent)}
+  }
   .sheet{-webkit-print-color-adjust:exact;print-color-adjust:exact}
   .sign-row{display:flex;justify-content:space-between;gap:6mm;font-size:11pt;align-items:flex-end}
   .sign-row span{display:flex;align-items:flex-end;gap:2mm;flex:1}
@@ -381,11 +395,15 @@
 
   <main class="stage">
     <div class="stage-bar">
-      <div class="meta"><b id="meta-n">0</b> 人 ‧ 共 <b id="meta-p">1</b> 頁</div>
+      <div class="meta"><b id="meta-n">0</b> 人 ‧ 共 <b id="meta-p">1</b> 頁<span id="meta-att" hidden> ‧ 已到 <b id="meta-in">0</b> / <b id="meta-all">0</b></span></div>
+      <div class="bar-actions">
+        <button class="btn sm" id="btn-all" type="button" hidden>全部勾選</button>
+        <button class="btn sm" id="btn-reset" type="button" hidden>清除勾選</button>
+      </div>
       <div class="zoom">
         <label for="zoom">縮放</label>
-        <input type="range" id="zoom" min="30" max="100" value="60">
-        <span id="zoom-v">60%</span>
+        <input type="range" id="zoom" min="30" max="100" value="85">
+        <span id="zoom-v">85%</span>
       </div>
     </div>
     <div class="paper-wrap">
@@ -513,8 +531,26 @@
       row.appendChild(el("td","c-name", r.name || ""));
       for(var k=0;k<nChk;k++){
         var td = el("td","c-chk", "");
-        if(cfg.box) td.appendChild(el("span","bx",null));
+        if(cfg.box){
+          if(r.blank){
+            td.appendChild(el("span","bx",null));   // 補的空白列留給手寫，不計入人數
+          }else{
+            var lb = el("label","bxl");
+            var ip = document.createElement("input");
+            ip.type = "checkbox"; ip.className = "chk";
+            ip.setAttribute("data-s", studentKey(r));
+            ip.setAttribute("data-c", String(k));
+            ip.setAttribute("aria-label", (r.name || "") + " 出席");
+            ip.checked = isTicked(r, k);
+            lb.appendChild(ip); lb.appendChild(el("span","bx",null));
+            td.appendChild(lb);
+          }
+        }
         row.appendChild(td);
+      }
+      // 單次模式：整列都能點，比瞄準小方框快
+      if(cfg.box && cfg.mode === "once" && !r.blank){
+        row.className = "tick-row" + (isTicked(r, 0) ? " on" : "");
       }
       if(cfg.note) row.appendChild(el("td", null, ""));
       tb.appendChild(row);
@@ -564,7 +600,8 @@
       var expected = rows.filter(function(r){ return !r.blank; }).length;
       ["應到","實到","請假","缺席"].forEach(function(k){
         var s = el("span", null, k + "　");
-        s.appendChild(el("u", null, (k === "應到" && expected) ? String(expected) : "\u00a0"));
+        s.appendChild(el("u", k === "實到" ? "t-act" : (k === "缺席" ? "t-abs" : null),
+          (k === "應到" && expected) ? String(expected) : "\u00a0"));
         s.appendChild(document.createTextNode(" 人"));
         ta.appendChild(s);
       });
@@ -667,11 +704,78 @@
       out.appendChild(buildSheet(pg, cfg, idx+1, pages.length));
     });
 
+    refreshCounts();
     $("cnt").textContent = people.length;
     $("meta-n").textContent = people.length;
     $("meta-p").textContent = pages.length;
     save();
   }
+
+  /* ---------- 出席勾選 ---------- */
+  // 勾選結果依「日期＋課程」分開記在這台電腦的瀏覽器裡，同一天重新開啟還在，換一天就是空白的一張。
+  var TICK_KEY = "signin-sheet-ticks-v1";
+  var ticks = {};
+  function loadTicks(){
+    try{ var t = localStorage.getItem(TICK_KEY); ticks = t ? JSON.parse(t) : {}; }catch(e){ ticks = {}; }
+    if(!ticks || typeof ticks !== "object") ticks = {};
+  }
+  function saveTicks(){
+    try{ localStorage.setItem(TICK_KEY, JSON.stringify(ticks)); }catch(e){}
+  }
+  function curMode(){ return document.querySelector('input[name=mode]:checked').value; }
+  function sessionKey(){
+    return (curMode() === "once" ? $("date").value : "many") + "|" + $("event").value.trim();
+  }
+  function studentKey(r){ return r.klass + "|" + r.no + "|" + r.name; }
+  function isTicked(r, k){
+    var t = ticks[sessionKey()];
+    var m = t && t[studentKey(r)];
+    return !!(m && m[k]);
+  }
+
+  // 更新表尾的實到／缺席，以及頂端列的「已到 x / y」
+  function refreshCounts(){
+    var once = curMode() === "once";
+    var totalIn = 0, totalAll = 0;
+    Array.prototype.forEach.call(out.querySelectorAll(".sheet"), function(sh){
+      var all = sh.querySelectorAll("input.chk").length;
+      var on = sh.querySelectorAll("input.chk:checked").length;
+      totalAll += all; totalIn += on;
+      var a = sh.querySelector("u.t-act"), b = sh.querySelector("u.t-abs");
+      if(a && b && once){
+        // 還沒勾任何人時留白，免得一開始就印出「缺席 12 人」
+        a.textContent = on ? String(on) : "\u00a0";
+        b.textContent = on ? String(all - on) : "\u00a0";
+      }
+    });
+    var show = once && totalAll > 0;
+    $("meta-att").hidden = !show;
+    $("meta-in").textContent = totalIn;
+    $("meta-all").textContent = totalAll;
+    $("btn-all").hidden = !show;
+    $("btn-reset").hidden = totalAll === 0;
+  }
+
+  out.addEventListener("change", function(e){
+    var ip = e.target;
+    if(!ip.classList || !ip.classList.contains("chk")) return;
+    var sk = sessionKey(), s = ip.getAttribute("data-s"), c = ip.getAttribute("data-c");
+    var t = ticks[sk] || (ticks[sk] = {});
+    var m = t[s] || (t[s] = {});
+    if(ip.checked) m[c] = 1; else delete m[c];
+    if(!Object.keys(m).length) delete t[s];
+    if(!Object.keys(t).length) delete ticks[sk];
+    saveTicks();
+    var tr = ip.closest("tr");
+    if(tr && tr.classList.contains("tick-row")) tr.classList.toggle("on", ip.checked);
+    refreshCounts();
+  });
+  out.addEventListener("click", function(e){
+    if(e.target.closest("label.bxl")) return;          // 方框本身交給瀏覽器處理
+    var scope = e.target.closest("tr.tick-row") || e.target.closest("td.c-chk");
+    var ip = scope && scope.querySelector("input.chk");
+    if(ip) ip.click();
+  });
 
   /* ---------- 縮放 ---------- */
   function applyZoom(){
@@ -798,7 +902,34 @@
   });
   $("zoom").addEventListener("input", applyZoom);
 
+  /* ---------- 勾選按鈕 ---------- */
+  $("btn-all").addEventListener("click", function(){
+    var sk = sessionKey(), t = ticks[sk] || (ticks[sk] = {});
+    parseNames($("names").value).forEach(function(p){
+      var key = studentKey(p);
+      (t[key] || (t[key] = {}))[0] = 1;
+    });
+    saveTicks(); render(); applyZoom();
+  });
+  var resetTimer = null;
+  function disarmReset(){
+    var b = $("btn-reset");
+    b.removeAttribute("data-armed"); b.textContent = "清除勾選";
+  }
+  $("btn-reset").addEventListener("click", function(){
+    var b = $("btn-reset");
+    if(b.getAttribute("data-armed") !== "1"){
+      b.setAttribute("data-armed","1"); b.textContent = "再按一次清除";
+      resetTimer = setTimeout(disarmReset, 3000);
+      return;
+    }
+    clearTimeout(resetTimer); disarmReset();
+    delete ticks[sessionKey()];
+    saveTicks(); render(); applyZoom();
+  });
+
   /* ---------- 名單庫按鈕 ---------- */
+  loadTicks();
   readLists();
   fillPresetSelect();
 
