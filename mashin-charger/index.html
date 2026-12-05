@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<title>麻新充電器・讀取版</title>
+<title>麻新 BC-1000・讀取版</title>
 <style>
   :root{
     --bg:#f6f4ef; --card:#fff; --ink:#1d1d1f; --mute:#6e6e73; --line:#e3e0d8;
@@ -35,8 +35,6 @@
   .metric .k{font-size:12px;color:var(--mute)}
   .metric .v{font-size:30px;font-weight:700;font-variant-numeric:tabular-nums;margin-top:2px}
   .metric .v small{font-size:15px;font-weight:500;color:var(--mute);margin-left:2px}
-  .bar{height:10px;background:var(--line);border-radius:6px;overflow:hidden;margin-top:8px}
-  .bar>i{display:block;height:100%;width:0;background:var(--ok);transition:width .4s}
   table{width:100%;border-collapse:collapse;font-size:13px}
   td{padding:6px 4px;border-bottom:1px solid var(--line);vertical-align:top}
   td:first-child{color:var(--mute);white-space:nowrap;width:1%}
@@ -50,8 +48,8 @@
 </head>
 <body>
 <header>
-  <h1>麻新充電器・讀取版</h1>
-  <div class="sub">SC-1000+／Mashin IBC 相容・只讀取，不會改變充電器設定</div>
+  <h1>麻新 BC-1000・讀取版</h1>
+  <div class="sub">BC-1000 藍牙充電監測</div>
 </header>
 
 <div class="card warnbox" id="unsupported" hidden>
@@ -77,23 +75,21 @@
     <div class="metric"><div class="k">電流</div><div class="v" id="mI">--<small>A</small></div></div>
   </div>
   <div class="metric" style="margin-top:10px">
-    <div class="k">充電進度</div>
-    <div class="v" id="mP">--<small>%</small></div>
-    <div class="bar"><i id="mBar"></i></div>
+    <div class="k">累計充電量</div>
+    <div class="v" id="tAcc">--<small>Ah</small></div>
   </div>
   <table style="margin-top:10px">
     <tr><td>機型</td><td id="tModel">--</td></tr>
-    <tr><td>模式代碼（fa01）</td><td id="tMode">--</td></tr>
-    <tr><td>累計值（fa02 第 7 欄 ÷100）</td><td id="tAcc">--</td></tr>
+    <tr><td>裝置狀態（FA01）</td><td id="tMode">--</td></tr>
+    <tr><td>充電器提示</td><td id="tAlarm" aria-live="polite">--</td></tr>
     <tr><td>紀錄筆數</td><td id="tRec">--</td></tr>
     <tr><td>最後更新</td><td id="tTime">--</td></tr>
   </table>
-  <div class="note" style="margin-top:8px">「累計值」的單位還沒確認（可能是 Ah），請跟充電器面板比對後告訴我。</div>
 </div>
 
 <div class="card">
   <h2>原始資料（除錯用）</h2>
-  <div class="note">測試時請按「複製紀錄」貼給 Claude，用來確認每個欄位的意思。</div>
+  <div class="note">連線異常時可複製紀錄，查看裝置回傳的資料。</div>
   <table id="rawTable" style="margin-top:8px"></table>
   <pre id="log"></pre>
   <div class="row" style="margin-top:8px">
@@ -136,6 +132,14 @@
   const u16 = (u8,i) => u8[i] | (u8[i+1] << 8);
   const u32 = (u8,i) => (u8[i] | (u8[i+1]<<8) | (u8[i+2]<<16) | (u8[i+3]<<24)) >>> 0;
 
+  // FA03 alarm precedence follows AlarmSelectNum in the Android app.
+  const alarms = [
+    [0, 2, '充電器過溫'], [1, 2, '充電器異常'], [2, 2, '電池需檢查'],
+    [3, 1, '總充電時間限制已關閉'], [3, 2, '總充電時間限制啟用或重新計時'],
+    [3, 3, '已達總充電時間限制'], [4, 2, '供電模式過載，請降低負載'],
+    [4, 3, '供電模式過載，請關閉輸出'], [5, 2, '電池極性反接'],
+    [5, 3, '供電模式下電池極性反接']
+  ];
   const raw = {};
   function showRaw(name, u8){
     raw[name] = hex(u8);
@@ -148,14 +152,15 @@
     log(`${name} (${u8.length}B): ${hex(u8)}`);
     try {
       if (name === 'fa02' && u8.length >= 14) {
-        const v = u16(u8,2)/100, a = u16(u8,4)/100, pct = u8[7];
-        $('mV').innerHTML = `${v.toFixed(2)}<small>V</small>`;
-        $('mI').innerHTML = `${a.toFixed(2)}<small>A</small>`;
-        $('mP').innerHTML = `${pct}<small>%</small>`;
-        $('mBar').style.width = Math.max(0, Math.min(100, pct)) + '%';
-        $('tAcc').textContent = (u32(u8,8)/100).toString();
+        // FAXX_Result unpacks little-endian values. The app displays tenths.
+        $('mV').innerHTML = (u16(u8,2)/10).toFixed(1) + '<small>V</small>';
+        $('mI').innerHTML = (u16(u8,4)/10).toFixed(1) + '<small>A</small>';
+        $('tAcc').innerHTML = (u32(u8,8)/10).toFixed(1) + '<small>Ah</small>';
         $('tRec').textContent = u16(u8,12).toString();
         $('tTime').textContent = ts();
+      } else if (name === 'fa03' && u8.length >= 6) {
+        const alarm = alarms.find(([offset, value]) => u8[offset] === value);
+        $('tAlarm').textContent = alarm ? alarm[2] : '未回報已知提示';
       } else if (name === 'fa01' && u8.length >= 6) {
         $('tMode').textContent = `模式 ${u8[0]}／參數 ${u8[1]}／b2 ${u8[2]}／u16 ${u16(u8,3)}／旗標 ${u8[5]}`;
       } else if (name === 'fa16' && u8.length >= 1) {
@@ -166,7 +171,7 @@
   }
 
   async function readOne(name){
-    const c = chars[name]; if (!c) return;
+    const c = chars[name]; if (!c || !c.properties.read) return;
     try { parse(name, await c.readValue()); }
     catch(e){ log(`讀取 ${name} 失敗：${e.message}`); }
   }
@@ -187,6 +192,7 @@
 
   async function connect(){
     try {
+      $('btnConnect').disabled = true;
       setStatus('正在尋找充電器…', 'busy');
       device = await navigator.bluetooth.requestDevice({
         filters: [{ namePrefix: 'SC' }, { name: '0001' }, { services: [SERVICE] }],
@@ -221,6 +227,8 @@
       await readAll();
       clearInterval(pollTimer); pollTimer = setInterval(poll, POLL_MS);
     } catch(e){
+      if (device && device.gatt.connected) device.gatt.disconnect();
+      $('btnConnect').disabled = !navigator.bluetooth;
       log('連線失敗：' + e.message);
       setStatus(e.name === 'NotFoundError' ? '已取消或找不到充電器' : '連線失敗：' + e.message, 'err');
     }
@@ -228,6 +236,7 @@
 
   function onDisconnected(){
     clearInterval(pollTimer);
+    for (const id of ['mV','mI','tAcc','tAlarm','tMode','tModel','tRec','tTime']) $(id).textContent = '--';
     log('連線已中斷');
     setStatus('連線已中斷', 'err');
     $('btnRefresh').disabled = true; $('btnDisconnect').disabled = true; $('btnConnect').disabled = !navigator.bluetooth;
