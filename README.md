@@ -11,7 +11,7 @@
 | `escape-room/` | 數位密室逃脫（學生端／`teacher.html` 教師監看台） | 後端為 Google Apps Script，不在本 repo |
 | `grab-launcher/` | 搶登記發射台 | 純前端 |
 | `key-path/` | 鍵盤路徑勘查 | 純前端 |
-| `mashin-charger/` | 麻新充電器（讀取版） | 純前端，Web Bluetooth；iPhone 需用 Bluefy 開 |
+| `mashin-charger/` | 麻新 BC-1000 充電控制 | 12 V 鉛酸標準充電與即時監測，iPhone 使用 Bluefy |
 
 ## 個資原則
 

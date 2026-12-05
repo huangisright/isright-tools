@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<title>麻新 BC-1000・讀取版</title>
+<title>麻新 BC-1000・充電控制</title>
 <style>
   :root{
     --bg:#f6f4ef; --card:#fff; --ink:#1d1d1f; --mute:#6e6e73; --line:#e3e0d8;
@@ -25,6 +25,9 @@
     background:var(--accent);color:#fff;font-weight:600}
   button.ghost{background:transparent;color:var(--accent);border:1px solid var(--line);font-weight:500;font-size:15px;padding:10px}
   button:disabled{opacity:.45}
+  label{display:block;font-size:14px}
+  select{width:100%;margin-top:6px;padding:10px;font:inherit;font-size:16px;color:var(--ink);
+    background:var(--bg);border:1px solid var(--line);border-radius:8px}
   .row{display:flex;gap:10px}
   .row>*{flex:1}
   .status{display:flex;align-items:center;gap:8px;font-size:15px}
@@ -48,7 +51,7 @@
 </head>
 <body>
 <header>
-  <h1>麻新 BC-1000・讀取版</h1>
+  <h1>麻新 BC-1000・充電控制</h1>
   <div class="sub">BC-1000 藍牙充電監測</div>
 </header>
 
@@ -66,6 +69,36 @@
     <button class="ghost" id="btnRefresh" disabled>重新讀取</button>
     <button class="ghost" id="btnDisconnect" disabled>中斷連線</button>
   </div>
+</div>
+
+<div class="card">
+  <h2>12 V 鉛酸電池・標準充電</h2>
+  <div class="grid">
+    <label>電池種類
+      <select id="batteryType">
+        <option value="">請選擇</option>
+        <option value="8">加水</option>
+        <option value="2">免保養（MF）</option>
+        <option value="3">AGM</option>
+        <option value="4">GEL</option>
+        <option value="5">EFB</option>
+      </select>
+    </label>
+    <label>充電電流
+      <select id="chargeCurrent">
+        <option value="">請選擇</option>
+        <option value="1">1 A</option>
+        <option value="2">3 A</option>
+        <option value="3">7 A</option>
+        <option value="4">10 A</option>
+      </select>
+    </label>
+  </div>
+  <div class="row" style="margin-top:12px">
+    <button id="btnStart" disabled>開始充電</button>
+    <button class="ghost" id="btnStop" disabled>停止充電</button>
+  </div>
+  <div class="note" style="margin-top:8px" id="chargeStatus" role="status">請先連線充電器。</div>
 </div>
 
 <div class="card">
@@ -100,8 +133,8 @@
 
 <div class="card">
   <div class="note">
-    自用相容工具。協定由使用者自有的 Android 版 App 分析而來，尚在實機驗證中。<br>
-    本頁只呼叫藍牙「讀取」與「訂閱通知」，程式中沒有任何寫入指令。
+    自用相容工具。充電指令依 Android 版 App 的標準充電流程實作。
+    首次操作請在充電器旁，依電池規格選擇電流，並確認面板燈號。
   </div>
 </div>
 
@@ -117,6 +150,7 @@
   const $ = (id) => document.getElementById(id);
   const logLines = [];
   let device = null, server = null, service = null, chars = {}, pollTimer = null, busy = false;
+  let modelId = null, chargeMode = null, activeCurrent = null, requestedCurrent = null, writing = false;
 
   if (!navigator.bluetooth) { $('unsupported').hidden = false; $('btnConnect').disabled = true; }
 
@@ -162,8 +196,13 @@
         const alarm = alarms.find(([offset, value]) => u8[offset] === value);
         $('tAlarm').textContent = alarm ? alarm[2] : '未回報已知提示';
       } else if (name === 'fa01' && u8.length >= 6) {
+        chargeMode = u8[0];
+        activeCurrent = u8[1];
+        updateChargeButtons();
         $('tMode').textContent = `模式 ${u8[0]}／參數 ${u8[1]}／b2 ${u8[2]}／u16 ${u16(u8,3)}／旗標 ${u8[5]}`;
       } else if (name === 'fa16' && u8.length >= 1) {
+        modelId = u8[0];
+        updateChargeButtons();
         const nameStr = new TextDecoder().decode(u8.slice(1)).replace(/\0+$/,'').trim();
         $('tModel').textContent = `${nameStr || '(無名稱)'}（ID ${u8[0]}）`;
       }
@@ -174,6 +213,79 @@
     const c = chars[name]; if (!c || !c.properties.read) return;
     try { parse(name, await c.readValue()); }
     catch(e){ log(`讀取 ${name} 失敗：${e.message}`); }
+  }
+
+  function canWrite(name){
+    const characteristic = chars[name];
+    return characteristic?.properties.write &&
+      (typeof characteristic.writeValueWithResponse === 'function' || typeof characteristic.writeValue === 'function');
+  }
+
+  function stopCurrent(){
+    if (chargeMode === 2 && activeCurrent >= 0 && activeCurrent <= 4) return activeCurrent;
+    if (chargeMode === 1 || chargeMode === 2) return requestedCurrent;
+    return null;
+  }
+
+  function updateChargeButtons(){
+    const ready = !writing && server?.connected && modelId === 2 && canWrite('fa01');
+    $('btnStart').disabled = !(ready && chargeMode === 1 && requestedCurrent === null &&
+      canWrite('fa02') && $('batteryType').value && $('chargeCurrent').value);
+    $('btnStop').disabled = !(ready && stopCurrent() !== null);
+  }
+
+  async function writeCharge(name, payload){
+    if (!server?.connected || !canWrite(name)) throw new Error('充電器已斷線或無法寫入');
+    const characteristic = chars[name];
+    if (typeof characteristic.writeValueWithResponse === 'function') {
+      await characteristic.writeValueWithResponse(payload);
+    } else {
+      await characteristic.writeValue(payload);
+    }
+    log(`寫入 ${name}：${hex(payload)}`);
+  }
+
+  async function setCharging(start){
+    if ((start ? $('btnStart') : $('btnStop')).disabled) return;
+    if (busy) {
+      $('chargeStatus').textContent = '正在讀取狀態，請稍候再按一次。';
+      return;
+    }
+    const current = start ? Number($('chargeCurrent').value) : stopCurrent();
+    const batteryType = Number($('batteryType').value);
+    writing = true;
+    busy = true;
+    updateChargeButtons();
+    $('chargeStatus').textContent = start ? '正在送出標準充電指令…' : '正在送出停止指令…';
+    try {
+      // Android StSnLi standard mode sends W01, then W02 one second after acknowledgement.
+      if (start) requestedCurrent = current;
+      await writeCharge('fa01', Uint8Array.of(start ? 2 : 1, current, 0, 0, 0, 0));
+      if (start) {
+        await new Promise(resolve => setTimeout(resolve, 1000));
+        const settings = new Uint8Array(14);
+        settings.set([2, batteryType]); // W02 voltage code 2 is 12 V.
+        await writeCharge('fa02', settings);
+      }
+      await new Promise(resolve => setTimeout(resolve, 500));
+      if (!server?.connected) throw new Error('充電器已斷線');
+      const value = await chars.fa01.readValue();
+      parse('fa01', value);
+      await readOne('fa02');
+      const confirmed = value.byteLength >= 6 && value.getUint8(0) === (start ? 2 : 1);
+      if (confirmed && !start) requestedCurrent = null;
+      $('chargeStatus').textContent = confirmed
+        ? (start ? '裝置已回報標準模式，請看面板或電流確認已開始充電。' : '裝置已回報待機。')
+        : '指令已送出，尚未讀到預期狀態。請查看充電器面板。';
+    } catch(e){
+      log('充電操作失敗：' + e.message);
+      $('chargeStatus').textContent = '無法確認操作結果。請查看充電器面板。';
+    } finally {
+      writing = false;
+      busy = false;
+      if (!server?.connected) $('btnConnect').disabled = !navigator.bluetooth;
+      updateChargeButtons();
+    }
   }
 
   async function readAll(){
@@ -225,6 +337,10 @@
       setStatus(`已連線：${device.name || '充電器'}`, 'on');
       $('btnRefresh').disabled = false; $('btnDisconnect').disabled = false; $('btnConnect').disabled = true;
       await readAll();
+      if (!server.connected) return;
+      $('chargeStatus').textContent = modelId === 2 && canWrite('fa01') && canWrite('fa02')
+        ? '請依電瓶標示選擇種類和充電電流。'
+        : '目前無法確認此裝置支援充電控制。';
       clearInterval(pollTimer); pollTimer = setInterval(poll, POLL_MS);
     } catch(e){
       if (device && device.gatt.connected) device.gatt.disconnect();
@@ -236,13 +352,19 @@
 
   function onDisconnected(){
     clearInterval(pollTimer);
+    modelId = chargeMode = activeCurrent = requestedCurrent = null;
+    updateChargeButtons();
+    $('chargeStatus').textContent = '連線已中斷，請到充電器面板確認充電狀態。';
     for (const id of ['mV','mI','tAcc','tAlarm','tMode','tModel','tRec','tTime']) $(id).textContent = '--';
     log('連線已中斷');
     setStatus('連線已中斷', 'err');
-    $('btnRefresh').disabled = true; $('btnDisconnect').disabled = true; $('btnConnect').disabled = !navigator.bluetooth;
+    $('btnRefresh').disabled = true; $('btnDisconnect').disabled = true; $('btnConnect').disabled = writing || !navigator.bluetooth;
   }
 
   $('btnConnect').onclick = connect;
+  $('batteryType').onchange = $('chargeCurrent').onchange = updateChargeButtons;
+  $('btnStart').onclick = () => setCharging(true);
+  $('btnStop').onclick = () => setCharging(false);
   $('btnRefresh').onclick = readAll;
   $('btnDisconnect').onclick = () => { if (device && device.gatt.connected) device.gatt.disconnect(); };
   $('btnCopy').onclick = async () => {
