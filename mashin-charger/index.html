@@ -195,7 +195,7 @@
       $('btnConnect').disabled = true;
       setStatus('正在尋找充電器…', 'busy');
       device = await navigator.bluetooth.requestDevice({
-        filters: [{ namePrefix: 'SC' }, { name: '0001' }, { services: [SERVICE] }],
+        filters: [{ name: 'Sc1000 series charger' }],
         optionalServices: [SERVICE]
       });
       log(`選擇裝置：${device.name || '(無名稱)'}`);
