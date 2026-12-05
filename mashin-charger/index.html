@@ -93,8 +93,8 @@
 </head>
 <body>
 <header>
-  <h1>麻新 BC-1000・充電控制與檢測</h1>
-  <div class="sub">支援全模式充電、車庫快速套用與免插電三合一車況檢測</div>
+  <h1>麻新 BC-1000・充電控制</h1>
+  <div class="sub">12V 標準充電優先實測版（含說明書進階模式與待機電壓對照）</div>
 </header>
 
 <div class="card warnbox" id="unsupported" hidden>
@@ -117,46 +117,46 @@
 </div>
 
 <div class="card">
-  <h2>我的車庫・一鍵帶入設定 <span class="hint">點選自動配好種類與電流</span></h2>
+  <h2>車庫常用參考預選 <span class="hint">僅代填建議值，請核對實車電瓶銘牌</span></h2>
   <div class="chips" id="vehiclePresets">
     <button type="button" class="chip" data-preset="focus">
       🚗 Focus Active ('22)
-      <small>LN3 EFB 70Ah → 標準 7A</small>
+      <small>預選：標準・EFB・7A</small>
     </button>
     <button type="button" class="chip" data-preset="cx5">
       🚙 Mazda CX-5 2.0 ('25)
-      <small>Q-85 EFB 65Ah → 標準 7A</small>
+      <small>預選：標準・EFB・7A</small>
     </button>
     <button type="button" class="chip" data-preset="fit">
       🚗 Honda Fit 汽油 ('24)
-      <small>55B24LS 45Ah → 標準 3A</small>
+      <small>手冊 45Ah → 預選 MF・3A</small>
     </button>
     <button type="button" class="chip" data-preset="scooter110">
       🛵 110cc 汽油機車
-      <small>小型免保養 5–7Ah → 1A</small>
+      <small>預選：標準・MF・1A</small>
     </button>
     <button type="button" class="chip wide" data-preset="emoving">
       ⚡ eMoving 勁炫 125（僅限車廂 12V 輔助小電瓶）
-      <small>12V 鉛酸副電瓶 → 標準 1A（嚴禁接主動力電池）</small>
+      <small>預選：1A（請先確認實車副電瓶材質與銘牌，嚴禁接主動力電池）</small>
     </button>
   </div>
   <div class="callout info" id="presetNote" hidden></div>
 </div>
 
 <div class="card">
-  <h2>充電與供電控制 <span class="hint" id="modeVoltHint">最高 14.0–15.0 V</span></h2>
+  <h2>充電與供電控制 <span class="hint" id="modeVoltHint">說明書標示最高 14.0–15.0 V</span></h2>
   <div class="grid">
-    <label class="wide" style="grid-column:1 / -1">工作模式（依原廠說明書）
+    <label class="wide" style="grid-column:1 / -1">工作模式（首次實機請先驗證「標準充電」）
       <select id="workMode">
-        <option value="2">標準充電（一般鉛酸／EFB／AGM 日常保養）</option>
-        <option value="3">雪地充電（低溫或 EFB 強化回充 14.6–15.5V）</option>
-        <option value="5">DC 供電模式（13.5V 5A・OBD II 換電瓶不斷電）</option>
-        <option value="15">ISS 起停高壓模式（15.8V・須拆離車上／斷負極）</option>
-        <option value="4">強效救援模式（16.5V 活化・須拆離車上）</option>
-        <option value="8">磷酸鋰鐵充電（LiFePO4 專用 14.6V）</option>
+        <option value="2">標準充電（12V 鉛酸日常保養・優先實測）</option>
+        <option value="3">雪地充電（低溫或 EFB 回充・待實機驗證）</option>
+        <option value="5">DC 供電模式（13.5V 5A・待實機驗證）</option>
+        <option value="15">ISS 起停高壓模式（15.8V 須斷負極・待實機驗證）</option>
+        <option value="4">強效救援模式（16.5V 須拆離車上・待實機驗證）</option>
+        <option value="8">磷酸鋰鐵充電（LiFePO4 專用・待實機驗證）</option>
       </select>
     </label>
-    <label id="batteryTypeWrap">電池種類
+    <label id="batteryTypeWrap">電池種類（請依電瓶本體標示選擇）
       <select id="batteryType">
         <option value="">請選擇</option>
         <option value="8">加水（WET）</option>
@@ -169,23 +169,23 @@
     <label>充電電流
       <select id="chargeCurrent">
         <option value="">請選擇</option>
-        <option value="1">1 A（≤15 Ah 機車）</option>
-        <option value="2">3 A（16–45 Ah 小車/重機）</option>
-        <option value="3">7 A（46–80 Ah 一般汽車）</option>
-        <option value="4">10 A（81–120 Ah 大型車）</option>
+        <option value="1">1 A（≤15 Ah）</option>
+        <option value="2">3 A（16–45 Ah）</option>
+        <option value="3">7 A（46–80 Ah）</option>
+        <option value="4">10 A（81–200 Ah）</option>
       </select>
     </label>
   </div>
 
-  <details style="margin-top:10px">
-    <summary style="font-size:13px;color:var(--mute);font-weight:500">依電瓶容量 (Ah) 自動換算建議電流</summary>
+  <details id="ahDetails" style="margin-top:10px">
+    <summary style="font-size:13px;color:var(--mute);font-weight:500">鉛酸電瓶容量 (Ah) 換算建議電流（依 Android 版級距）</summary>
     <div class="row" style="margin-top:8px;align-items:flex-end">
-      <label style="flex:2">輸入電瓶標示容量（3–200 Ah）
-        <input type="number" id="ahHelper" min="3" max="200" placeholder="例如 70">
+      <label style="flex:2">輸入電瓶標示容量（限 3–200 Ah 整數）
+        <input type="number" id="ahHelper" min="3" max="200" step="1" placeholder="例如 45 或 70">
       </label>
-      <button type="button" class="ghost" id="btnApplyAh" style="flex:1;padding:11px">套用建議檔位</button>
+      <button type="button" class="ghost" id="btnApplyAh" style="flex:1;padding:11px">帶入建議檔位</button>
     </div>
-    <div class="note" style="margin-top:4px">依原廠公式：≤15Ah 選 1A、16–45Ah 選 3A、46–80Ah 選 7A、81–200Ah 選 10A。</div>
+    <div class="note" style="margin-top:4px" id="ahMsg">依 Android App 級距：3–15Ah 帶入 1A、16–45Ah 帶入 3A、46–80Ah 帶入 7A、81–200Ah 帶入 10A（說明書標示充電適用 3–120Ah、維護 3–200Ah）。</div>
   </details>
 
   <div id="forceWrap" hidden>
@@ -214,22 +214,21 @@
   <h2>即時狀態 <span class="hint" id="stageHint">等待讀取…</span></h2>
   <div class="grid4">
     <div class="metric">
-      <div class="k">充電電壓</div>
+      <div class="k">電壓</div>
       <div class="v" id="mV">--<small>V</small></div>
     </div>
     <div class="metric">
-      <div class="k">充電電流</div>
+      <div class="k">電流</div>
       <div class="v" id="mI">--<small>A</small></div>
     </div>
     <div class="metric">
-      <div class="k">電量估計（SOC）</div>
-      <div class="v" id="mSoc">--<small>%</small></div>
-      <div class="subv" id="mSocSub">依電壓／充電曲線估算</div>
+      <div class="k">累計充電量</div>
+      <div class="v" id="tAcc">--<small>Ah</small></div>
     </div>
     <div class="metric">
-      <div class="k">累計充電量／時間</div>
-      <div class="v" id="tAcc">--<small>Ah</small></div>
-      <div class="subv">時間：<span id="tDur">--</span></div>
+      <div class="k">累計時間（FA01）</div>
+      <div class="v" id="tDur">--<small>Hr</small></div>
+      <div class="subv" id="tDurMin">--</div>
     </div>
   </div>
 
@@ -249,38 +248,38 @@
   <table style="margin-top:10px">
     <tr><td>藍牙回報名稱（FA16）</td><td id="tModel">--</td></tr>
     <tr><td>裝置狀態（FA01）</td><td id="tMode">--</td></tr>
-    <tr><td>回報電瓶設定（FA02）</td><td id="tBatCfg">--</td></tr>
-    <tr><td>充電器提示</td><td id="tAlarm" aria-live="polite">--</td></tr>
+    <tr><td>FA02 附加欄位</td><td id="tBatCfg">--</td></tr>
+    <tr><td>充電器提示（FA03）</td><td id="tAlarm" aria-live="polite">--</td></tr>
     <tr><td>紀錄筆數</td><td id="tRec">--</td></tr>
     <tr><td>最後更新</td><td id="tTime">--</td></tr>
   </table>
 </div>
 
 <div class="card">
-  <h2>免插市電・三合一車況檢測 <span class="hint">不插 AC 電、只夾電瓶</span></h2>
+  <h2>待機電壓量測對照（說明書 p.11–12） <span class="hint">須拔除市電且處於待機</span></h2>
   <div class="tabs" id="testTabs">
-    <button type="button" class="tab active" data-test="B">1. 電池靜態</button>
-    <button type="button" class="tab" data-test="S">2. 啟動壓降</button>
-    <button type="button" class="tab" data-test="C">3. 發電機輸出</button>
+    <button type="button" class="tab active" data-test="B">1. 靜態電壓</button>
+    <button type="button" class="tab" data-test="S">2. 啟動壓降紀錄</button>
+    <button type="button" class="tab" data-test="C">3. 發動電壓對照</button>
   </div>
 
   <div id="testPaneB">
-    <div class="note">熄火靜置狀態下夾上電瓶（不插市電），直接判讀靜態電壓與剩餘電量：</div>
-    <div class="callout" id="testResultB" style="margin-top:8px">連線後自動判讀電池電壓與健康狀態。</div>
+    <div class="note">請確認<b>未插 AC 市電、車輛熄火靜置</b>，對照說明書 p.11 門檻（&lt; 11.6V 建議立即充電；測試頁百分比欄位一併列出供參考）：</div>
+    <div class="callout" id="testResultB" style="margin-top:8px">連線且確認為待機（模式 1）後顯示對照結果。</div>
   </div>
 
   <div id="testPaneS" hidden>
-    <div class="note">先按下方「開始壓降捕捉」，接著在 30 秒內<b>發動汽車／機車引擎</b>，將自動鎖定啟動瞬間最低電壓：</div>
+    <div class="note">請確認<b>未插 AC 市電</b>，按「開始監測最低電壓」後再發動引擎（註：藍牙輪詢間隔約 0.3 秒，可能漏抓毫秒級瞬間最低點，僅供參考；說明書 p.12 正常參考值為 &gt; 9.6V）：</div>
     <div class="row" style="margin-top:8px">
-      <button type="button" id="btnCrankCapture" disabled>開始壓降捕捉（30 秒）</button>
-      <button type="button" class="ghost" id="btnCrankReset">重設最低值</button>
+      <button type="button" id="btnCrankCapture" disabled>開始監測最低電壓（30 秒）</button>
+      <button type="button" class="ghost" id="btnCrankReset">重設紀錄</button>
     </div>
-    <div class="callout" id="testResultS" style="margin-top:8px">尚未捕捉。原廠標準：啟動最低電壓 &gt; 9.6V 為正常（&gt; 10.5V 優良）。</div>
+    <div class="callout" id="testResultS" style="margin-top:8px">尚未開始監測。發動後若捕捉到明顯壓降，將對照說明書 9.6V 門檻。</div>
   </div>
 
   <div id="testPaneC" hidden>
-    <div class="note">引擎發動運轉中判讀發電機調節電壓（<b>Focus / CX-5 / Fit 具 BMS 充電制御，請先開大燈＋冷氣最大風量</b>再看數據）：</div>
-    <div class="callout" id="testResultC" style="margin-top:8px">連線後自動判讀發電機電壓（正常範圍 13.5V – 15.8V）。</div>
+    <div class="note">請確認<b>未插 AC 市電且引擎已發動運轉</b>，對照說明書 p.12 發電機輸出區間（13.5V–15.8V；智慧充電車款可能因調節器策略出現低電壓或間歇無輸出）：</div>
+    <div class="callout" id="testResultC" style="margin-top:8px">連線且確認為待機（模式 1）後顯示對照數值。</div>
   </div>
 </div>
 
@@ -288,10 +287,10 @@
   <details>
     <summary>機身 4 顆 LED 燈號對照速查（說明書 p.8）</summary>
     <div class="led-grid">
-      <div class="led-row"><b>🔵 藍牙燈（＊）</b>：閃爍＝未連接手機 ｜ 恆亮＝藍牙連線中</div>
-      <div class="led-row"><b>🟢 充電狀態燈（電池閃電）</b>：熄滅＝未充電 ｜ 閃爍＝充電進行中 ｜ 恆亮＝充電完成（進入浮充／維持）</div>
-      <div class="led-row"><b>🔴 異常指示燈（！）</b>：熄滅＝正常 ｜ 閃爍＝電池異常或非 12V 電池 ｜ 恆亮＝充電器異常／過溫／反接</div>
-      <div class="led-row"><b>🟡 電池種類燈（電池圖示）</b>：閃爍＝鉛酸電池模式 ｜ 恆亮＝磷酸鋰鐵（LiFePO4）模式</div>
+      <div class="led-row"><b>🔵 藍牙指示燈（＊）</b>：閃爍＝未連接 ｜ 恆亮＝連接中</div>
+      <div class="led-row"><b>🟢 充電狀態指示燈（電池閃電）</b>：熄滅＝未充電 ｜ 閃爍＝充電中 ｜ 恆亮＝充電完成</div>
+      <div class="led-row"><b>🔴 異常指示燈（！）</b>：熄滅＝無異常 ｜ 閃爍＝電池異常 ｜ 恆亮＝充電器異常</div>
+      <div class="led-row"><b>🟡 電池種類指示燈（電池圖示）</b>：閃爍＝鉛酸電池 ｜ 恆亮＝鋰鐵電池</div>
     </div>
   </details>
 </div>
@@ -311,7 +310,7 @@
 
 <div class="card">
   <div class="note">
-    自用相容工具。完整控制指令與狀態解碼依麻新 Android 版 App（Mashin IBC System）與《BC-1000 說明書 720301-0048》實作。首次操作請在充電器旁確認面板燈號。
+    自用相容工具。控制封包依麻新 Android 版 App（Mashin IBC System）反編譯流程實作，電壓與燈號說明引自中文說明書（720301-0048；官網英文產品頁部分標示略有差異）。各模式實際行為請在充電器旁搭配面板燈號逐項實機驗證。
   </div>
 </div>
 
@@ -331,69 +330,74 @@
     4: '強效救援 (16.5V)',
     5: 'DC 供電 (13.5V)',
     8: '鋰鐵充電 (14.6V)',
-    9: '鋰鐵充電',
-    10: '電池測試',
-    11: '啟動測試',
-    12: '充電系統測試',
+    9: '鋰鐵充電 (9)',
+    10: '電池測試 (10)',
+    11: '啟動測試 (11)',
+    12: '充電系統測試 (12)',
     15: 'ISS 起停高壓 (15.8V)',
-    30: '自訂模式',
-    31: '自訂供電',
-    32: '自訂模式 (24V)',
-    33: '自訂供電 (24V)'
+    30: '自訂模式 (30)',
+    31: '自訂供電 (31)',
+    32: '自訂模式 (32)',
+    33: '自訂供電 (33)'
   };
-  const ACTIVE_MODES = new Set([2, 3, 4, 5, 8, 9, 15, 30, 31, 32, 33]);
+  const LEAD_STOPPABLE_MODES = new Set([2, 3, 4, 5, 15, 30, 31, 32, 33]);
+  const LI_STOPPABLE_MODES = new Set([8, 9]);
+  const ACTIVE_MODES = new Set([...LEAD_STOPPABLE_MODES, ...LI_STOPPABLE_MODES]);
 
+  // 電壓上限文案統一引自《BC-1000 中文說明書 720301-0048》p.23
   const MODE_META = {
-    2: { name: '標準充電', volt: '最高 14.0–15.0 V（9 階段自動維護）', btn: '開始標準充電' },
-    3: { name: '雪地充電', volt: '最高 14.6–15.5 V（低溫／EFB 強化回充）', btn: '開始雪地充電' },
-    5: { name: 'DC 供電', volt: '定壓 13.5 V／最大 5 A（換電瓶保記憶）', btn: '開啟 DC 供電', forceText: '供電模式強制輸出（未偵測到電壓仍強制供電）',
-         warn: '接 OBD II 更換電瓶完畢後請立即按「停止」並拔除線材，切勿長時間連續供電。Focus Active 換新電瓶後請記得重置 BMS。' },
-    15: { name: 'ISS 起停模式', volt: '最高 15.8 V（EFB 深度均衡回充）', btn: '開始 ISS 充電',
-          danger: '⚠️ 高壓警告（最高 15.8V）：依說明書第 20 頁規定，使用 ISS 高壓模式前，必須先將電瓶從車上拆下（或斷開電瓶負極樁頭），嚴禁在連接全車電系狀態下直接充電！',
-          confirm: '我已斷開車輛電瓶負極（或已拆下電瓶），且確認為鉛酸／EFB 電瓶' },
-    4: { name: '強效救援', volt: '最高 16.5 V（過放硫化救援，最多 4 次）', btn: '開始強效救援',
-         danger: '⚠️ 極高壓警告（最高 16.5V）：依說明書第 16 頁規定，僅限嚴重虧電（<2V）之鉛酸電瓶使用。必須將電瓶拆離車輛，且嚴禁用於磷酸鋰鐵電池！',
+    2: { name: '標準充電', volt: '說明書標示 max. 14V–15V', btn: '開始充電' },
+    3: { name: '雪地充電', volt: '說明書標示 max. 14.6V–15.5V（待實機驗證）', btn: '開始雪地充電',
+         warn: '雪地模式尚未經實機驗證，首次使用請在充電器旁確認面板燈號與電壓。' },
+    5: { name: 'DC 供電', volt: '說明書標示 DC 13.5V 5A（待實機驗證）', btn: '開啟 DC 供電',
+         forceText: '供電模式強制輸出（送出 FA01 旗標 1，待實機驗證）',
+         warn: 'DC 供電模式尚未經實機驗證。說明書 p.19 提醒：接 OBD II 更換電池完畢後請立即停止並拔除，不可長時間供電。' },
+    15: { name: 'ISS 起停模式', volt: '說明書標示 max. 15.8V（待實機驗證）', btn: '開始 ISS 充電',
+          danger: '⚠️ 高壓警告（說明書標示最高 15.8V，且此模式尚未實機驗證）：依說明書第 20 頁規定，使用前必須將電池從車上拆下（或斷開負極），嚴禁連車直充！',
+          confirm: '我已斷開車輛電瓶負極（或已拆下電瓶），且確認為 12V 鉛酸／EFB 電瓶' },
+    4: { name: '強效救援', volt: '說明書標示 max. 16.5V（待實機驗證）', btn: '開始強效救援',
+         danger: '⚠️ 極高壓警告（說明書標示最高 16.5V，且此模式尚未實機驗證）：依說明書第 16 頁規定，僅限嚴重虧電（<2V）之鉛酸電瓶使用。必須拆離車輛，且嚴禁用於鋰鐵電池！',
          confirm: '我已將電瓶拆離車輛，且確認此電瓶為 12V 鉛酸電池（非鋰鐵）' },
-    8: { name: '鋰鐵充電', volt: '最高 14.6 V（6 階段充飽自動關閉輸出）', btn: '開始鋰鐵充電',
-         forceText: '鋰鐵模式強制輸出（喚醒 0V BMS 低壓保護板）',
-         warn: '請確認電瓶確為 12V 磷酸鋰鐵（LiFePO4）。注意最小檔位為 5A，若充 ~5Ah 機車小鋰鐵請先確認電池允許 5A 充電。' }
+    8: { name: '鋰鐵充電', volt: '說明書標示 max. 14.6V（待實機驗證）', btn: '開始鋰鐵充電',
+         forceText: '鋰鐵模式強制輸出（送出 FA01 旗標 2，喚醒 0V 保護板，待實機驗證）',
+         warn: '鋰鐵模式尚未經實機驗證。請確認電瓶銘牌確為 12V LiFePO4，且可承受 5A 或 10A 充電電流。' }
   };
 
   const LEAD_CURRENTS = [
     ['', '請選擇'],
-    ['1', '1 A（≤15 Ah 機車／小電瓶）'],
-    ['2', '3 A（16–45 Ah 小車／重機）'],
-    ['3', '7 A（46–80 Ah 一般汽車）'],
-    ['4', '10 A（81–120 Ah 大型車）']
+    ['1', '1 A（≤15 Ah）'],
+    ['2', '3 A（16–45 Ah）'],
+    ['3', '7 A（46–80 Ah）'],
+    ['4', '10 A（81–200 Ah）']
   ];
   const LI_CURRENTS = [
     ['', '請選擇'],
-    ['21', '5 A（鋰鐵標準檔）'],
-    ['22', '10 A（鋰鐵快充檔）']
+    ['21', '5 A（鋰鐵檔位）'],
+    ['22', '10 A（鋰鐵檔位）']
   ];
   const BAT_NAMES = { 2: '免保養 MF', 3: 'AGM', 4: 'GEL 膠體', 5: 'EFB', 8: '加水 WET' };
-  const CUR_NAMES = { 0: '自動', 1: '1A', 2: '3A', 3: '7A', 4: '10A', 21: '5A(鋰鐵)', 22: '10A(鋰鐵)', 99: '預設' };
+  const CUR_NAMES = { 0: '0(自動)', 1: '1A', 2: '3A', 3: '7A', 4: '10A', 21: '5A(鋰鐵)', 22: '10A(鋰鐵)', 99: '99(預設/自訂)' };
 
   const PRESETS = {
     focus: {
       mode: '2', batteryType: '5', current: '3',
-      note: '<b>2022 Ford Focus Active</b>：原廠配歐規 <b>LN3 EFB（約 70Ah）</b> → 已選 <b>標準充電／EFB／7A</b>（寒流或充不飽可改選「雪地充電」；若曾升級換裝 AGM 電瓶請把電池種類改為 AGM）。<br>💡 <b>車上直充重點</b>：正極夾電瓶正極，<b>負極請夾車身搭鐵柱（BMS 感測器後方）</b>，切勿直接夾負極樁頭，Focus 的 BMS 才能正確計算補進去的電量！'
+      note: '<b>Focus Active 參考預選</b>：已代填 <b>標準充電／EFB／7A</b>（選單仍可自行調整）。<br>⚠️ <b>操作前請先核對實車電瓶銘牌</b>（若曾改換 AGM 等規格請自行切換種類）；車上充電時請依福特車主手冊接於車身搭鐵點（BMS 感測器後方）。'
     },
     cx5: {
       mode: '2', batteryType: '5', current: '3',
-      note: '<b>2025 Mazda CX-5 2.0</b>：i-stop 車型原廠配日規 <b>Q-85 EFB（約 65Ah）</b> → 已選 <b>標準充電／EFB／7A</b>（若感覺 i-stop 蓄電偏低可改用「雪地充電」提升終止電壓；若要用 15.8V ISS 模式則必須先斷負極）。'
+      note: '<b>Mazda CX-5 2.0 參考預選</b>：已代填 <b>標準充電／EFB／7A</b>（選單仍可自行調整）。<br>⚠️ <b>操作前請先核對實車電瓶銘牌</b>（有 i-stop 常配 Q-85 EFB，無 i-stop 車型可能配一般免保養 MF，請依實車電瓶標示調整）。'
     },
     fit: {
       mode: '2', batteryType: '2', current: '2',
-      note: '<b>2024 Honda Fit 汽油版</b>：四代原廠配 <b>55B24LS 免保養鉛酸（約 45Ah）</b> → 已選 <b>標準充電／免保養 MF／3A</b>（溫和飽充最護電瓶；若後來已升級換成 N-55 EFB 電瓶，可將種類改為 EFB、電流選 3A 或 7A）。'
+      note: '<b>Honda Fit 汽油版參考預選</b>：台灣車主手冊標示容量為 <b>45Ah（20小時率）／36Ah（5小時率）</b> → 依級距代填 <b>標準充電／免保養 MF／3A</b>。<br>⚠️ <b>操作前請先核對實車電瓶銘牌</b>（若曾更換為 EFB 或其他容量規格，請手動調整選單）。'
     },
     scooter110: {
       mode: '2', batteryType: '2', current: '1',
-      note: '<b>110cc 汽油機車</b>：小型密封免保養電瓶（約 5–7Ah）→ 已鎖定 <b>標準充電／免保養 MF／1A</b>。機車小電瓶容量小，請務必維持 <b>1A</b> 充電，切勿調高電流以免電瓶發熱膨脹！'
+      note: '<b>110cc 汽油機車參考預選</b>：已代填 <b>標準充電／免保養 MF／1A</b>（僅為預選，選單並未鎖死；小型機車電瓶容量通常 ≤15Ah，請維持 1A 並核對實車電瓶銘牌）。'
     },
     emoving: {
-      mode: '2', batteryType: '2', current: '1',
-      note: '<b>⚡ eMoving 勁炫 125（車廂後方 12V 輔助小電瓶）</b>：原廠為小容量 12V 鉛酸副電瓶（低於 11.5V 儀表亮警示燈）→ 已選 <b>標準充電／免保養 MF／1A</b>。<br>⚠️ <b>安全提醒</b>：(1) <b>絕對不可接主動力高壓電池</b>；(2) 若您的副電瓶已改裝為 12V 磷酸鋰鐵小電池，因 BC-1000 鋰鐵模式最小電流為 5A，充電前請確認該改裝電池規格可承受 5A！'
+      mode: '2', batteryType: '', current: '1',
+      note: '<b>⚡ eMoving 勁炫 125（僅限車廂 12V 輔助小電瓶）</b>：已代填 <b>標準充電／1A</b>，<b>請先打開車廂查看實車 12V 副電瓶本體銘牌再選擇「電池種類」</b>。<br>⚠️ <b>安全警告</b>：(1) <b>嚴禁連接高壓主動力電池</b>；(2) 若實車副電瓶為小型鋰鐵電池，請注意 BC-1000 鋰鐵模式最小電流為 5A，切勿超過電池銘牌允許的最大充電電流！'
     }
   };
 
@@ -403,8 +407,10 @@
   const logLines = [];
   const chartPoints = [];
   let device = null, server = null, service = null, chars = {}, pollTimer = null, crankTimer = null, crankTimeout = null, busy = false;
-  let modelId = null, chargeMode = null, activeCurrent = null, requestedCurrent = null, writing = false;
-  let lastVolt = null, lastAmp = null, lastSoc = null, minCrankVolt = null, capturingCrank = false;
+  let modelId = null, chargeMode = null, activeCurrent = null, activeFlag = null, requestedCurrent = null, startUncertain = false, writing = false;
+  let lastVolt = null, lastAmp = null, lastB7 = null;
+  let baselineCrankVolt = null, minCrankVolt = null, crankSamples = 0, capturingCrank = false;
+  let currentUiMode = 2;
 
   if (!navigator.bluetooth) { el('unsupported').hidden = false; el('btnConnect').disabled = true; }
 
@@ -451,6 +457,15 @@
 
   function syncModeUI(keepCurrent){
     const mode = selectedMode();
+    const modeChanged = mode !== currentUiMode;
+    currentUiMode = mode;
+
+    // 修正跨模式殘留：只要切換工作模式，一律清除「高壓安全確認」與「強制輸出」勾選狀態
+    if (modeChanged) {
+      if ($('chkSafetyConfirm')) $('chkSafetyConfirm').checked = false;
+      if ($('chkForce')) $('chkForce').checked = false;
+    }
+
     const meta = MODE_META[mode] || MODE_META[2];
     const isLi = mode === 8;
     const isSupply = mode === 5;
@@ -461,6 +476,7 @@
     const btWrap = $('batteryTypeWrap');
     if (btWrap) btWrap.style.opacity = (isLi || isSupply) ? '0.55' : '1';
     if ($('batteryType')) $('batteryType').disabled = isLi;
+    if ($('ahDetails')) $('ahDetails').hidden = isLi;
 
     if ($('workMode')) {
       const curNow = $('chargeCurrent') ? $('chargeCurrent').value : '';
@@ -522,67 +538,83 @@
   }
 
   function updateDiagnostics(){
-    if (lastVolt === null) return;
-    // 1. Static Battery Test (from SystemTestDatail_Fragment & manual p.11)
     const bBox = el('testResultB');
-    const socTxt = lastSoc !== null ? `（電量估計 ${lastSoc}%）` : '';
-    if (ACTIVE_MODES.has(chargeMode)) {
-      bBox.className = 'callout info';
-      bBox.innerHTML = `目前正在充電／供電中（<b>${lastVolt.toFixed(1)} V</b>）。若要測量準確的電瓶靜態電壓，請先停止充電並拔除市電。`;
-    } else if (lastVolt < 6.0) {
+    const cBox = el('testResultC');
+    if (lastVolt === null || chargeMode === null) return;
+
+    // 修正誤判：只要充電器不是「模式 1（待機）」（例如正在標準充電或 DC 供電輸出 14V），一律阻擋全部車況檢測判讀
+    if (chargeMode !== 1) {
+      const activeMsg = `目前裝置為「<b>${MODE_NAMES[chargeMode] || '模式 ' + chargeMode}</b>」（讀值 ${lastVolt.toFixed(1)} V 為充電器工作電壓，並非車況量測值）。請先停止輸出確認回到待機，並拔除 AC 市電後再對照。`;
       bBox.className = 'callout warn';
-      bBox.innerHTML = `目前讀值 <b>${lastVolt.toFixed(1)} V</b>：尚未夾上電瓶或電壓過低。`;
-    } else if (lastVolt < 11.6) {
-      bBox.className = 'callout danger';
-      bBox.innerHTML = `靜態電壓 <b>${lastVolt.toFixed(1)} V</b> ${socTxt}：<b>電量嚴重不足（&lt;11.6V）</b>，請立即充電避免極板硫化！`;
-    } else if (lastVolt <= 12.14) {
-      bBox.className = 'callout warn';
-      bBox.innerHTML = `靜態電壓 <b>${lastVolt.toFixed(1)} V</b> ${socTxt}：<b>電量偏低</b>，建議安排標準充電補電。`;
-    } else if (lastVolt <= 14.0) {
-      bBox.className = 'callout ok';
-      bBox.innerHTML = `靜態電壓 <b>${lastVolt.toFixed(1)} V</b> ${socTxt}：<b>電瓶電壓正常良好</b>。`;
-    } else {
-      bBox.className = 'callout info';
-      bBox.innerHTML = `目前電壓 <b>${lastVolt.toFixed(1)} V</b> ${socTxt}：高於靜態範圍（可能剛充飽或引擎發動中）。`;
+      bBox.innerHTML = activeMsg;
+      cBox.className = 'callout warn';
+      cBox.innerHTML = activeMsg;
+      if (capturingCrank) stopCrankCapture();
+      const sBox = el('testResultS');
+      sBox.className = 'callout warn';
+      sBox.innerHTML = activeMsg;
+      return;
     }
 
-    // 2. Starter Cranking Test (thresholds >10.5V good, 9.6-10.5V fair, <9.6V weak)
+    // 1. 靜態電壓對照（僅依說明書 p.11 明載之 < 11.6V 門檻）
+    const b7Txt = lastB7 !== null ? `（原始欄位 b7=${lastB7}）` : '';
+    if (lastVolt < 6.0) {
+      bBox.className = 'callout warn';
+      bBox.innerHTML = `目前讀值 <b>${lastVolt.toFixed(1)} V</b>：低於說明書測試範圍（6V–16V），請確認鱷魚夾是否接妥。`;
+    } else if (lastVolt < 11.6) {
+      bBox.className = 'callout danger';
+      bBox.innerHTML = `待機電壓讀值 <b>${lastVolt.toFixed(1)} V</b> ${b7Txt}：<b>低於說明書 11.6V 門檻</b>（說明書建議立即對電池充電）。`;
+    } else if (lastVolt <= 16.0) {
+      bBox.className = 'callout info';
+      bBox.innerHTML = `待機電壓讀值 <b>${lastVolt.toFixed(1)} V</b> ${b7Txt}：高於 11.6V 立即充電門檻（請自行確認未插 AC 市電且引擎已熄火靜置）。`;
+    } else {
+      bBox.className = 'callout warn';
+      bBox.innerHTML = `待機電壓讀值 <b>${lastVolt.toFixed(1)} V</b>：超出 12V 電瓶測試範圍（6V–16V）。`;
+    }
+
+    // 2. 啟動壓降捕捉更新（僅在待機模式且已開始監測後記錄新取樣點）
     if (capturingCrank && lastVolt >= 4.0) {
+      crankSamples++;
+      if (baselineCrankVolt === null) baselineCrankVolt = lastVolt;
       minCrankVolt = minCrankVolt === null ? lastVolt : Math.min(minCrankVolt, lastVolt);
       renderCrankResult();
     }
 
-    // 3. Alternator Charging Test (manual p.12: 13.5V - 15.8V normal)
-    const cBox = el('testResultC');
+    // 3. 發動電壓對照（僅依說明書 p.12 明載之 13.5V–15.8V 區間，並提示須自行確認引擎運轉中）
     if (lastVolt >= 13.5 && lastVolt <= 15.8) {
-      cBox.className = 'callout ok';
-      cBox.innerHTML = `發動電壓 <b>${lastVolt.toFixed(1)} V</b>：<b>發電機充電輸出正常</b>（13.5V–15.8V 標準區間）。`;
+      cBox.className = 'callout info';
+      cBox.innerHTML = `待機量測電壓 <b>${lastVolt.toFixed(1)} V</b>：落在說明書 p.12 發電機正常參考區間（13.5V–15.8V；請確認未插 AC 市電且引擎正在運轉中）。`;
     } else if (lastVolt > 15.8) {
       cBox.className = 'callout danger';
-      cBox.innerHTML = `發動電壓 <b>${lastVolt.toFixed(1)} V</b>：<b>電壓偏高（&gt;15.8V）</b>，請檢查穩壓調節器或確認是否正在高壓充電。`;
+      cBox.innerHTML = `待機量測電壓 <b>${lastVolt.toFixed(1)} V</b>：高於說明書 15.8V 上限，請參考說明書 p.12 確認車輛發電設計或穩壓器狀態。`;
     } else {
-      cBox.className = 'callout warn';
-      cBox.innerHTML = `目前電壓 <b>${lastVolt.toFixed(1)} V</b>：低於 13.5V。若引擎已發動，請先<b>開啟大燈＋冷氣最大風量</b>解除充電制御再觀察；負載下仍低於 13.5V 請檢查發電機。`;
+      cBox.className = 'callout';
+      cBox.innerHTML = `待機量測電壓 <b>${lastVolt.toFixed(1)} V</b>：低於 13.5V（若尚未發動引擎屬正常靜態電壓；若已發動，說明書 p.12 提醒智慧充電車款可能間歇無輸出，可開大燈與冷氣負載再觀察）。`;
     }
   }
 
   function renderCrankResult(){
     const sBox = el('testResultS');
+    if (chargeMode !== null && chargeMode !== 1) return;
     if (minCrankVolt === null) {
       sBox.className = 'callout';
-      sBox.textContent = capturingCrank ? '正在高頻監測中…請現在發動引擎！' : '尚未捕捉。原廠標準：啟動最低電壓 > 9.6V 為正常（> 10.5V 優良）。';
+      sBox.textContent = capturingCrank
+        ? '正在監測最低電壓（約每 0.3 秒取樣一次）…請現在發動引擎！'
+        : '尚未開始監測。發動後若捕捉到明顯壓降，將對照說明書 9.6V 門檻。';
       return;
     }
-    const statusTag = capturingCrank ? '（持續監測最低值中…）' : '（已鎖定紀錄）';
-    if (minCrankVolt > 10.5) {
+    const statusTag = capturingCrank ? `（監測中，已收 ${crankSamples} 筆）` : `（監測結束，共 ${crankSamples} 筆）`;
+    const drop = baselineCrankVolt !== null ? (baselineCrankVolt - minCrankVolt) : 0;
+    const dipped = drop >= 0.5;
+    if (!dipped) {
+      sBox.className = 'callout info';
+      sBox.innerHTML = `監測期間最低讀值 <b>${minCrankVolt.toFixed(1)} V</b>（相對起始值變化 ${drop.toFixed(1)} V）${statusTag}：尚未偵測到明顯電壓下降（請在監測期間發動引擎；注意藍牙輪詢約 0.3 秒可能漏抓極短暫壓降）。`;
+    } else if (minCrankVolt > 9.6) {
       sBox.className = 'callout ok';
-      sBox.innerHTML = `最低壓降 <b>${minCrankVolt.toFixed(1)} V</b> ${statusTag}：<b>啟動能力優良（&gt;10.5V）</b>（若尚未發動引擎，請現在發動）。`;
-    } else if (minCrankVolt >= 9.6) {
-      sBox.className = 'callout warn';
-      sBox.innerHTML = `最低壓降 <b>${minCrankVolt.toFixed(1)} V</b> ${statusTag}：<b>啟動電壓尚可但偏弱（9.6–10.5V）</b>，建議安排充電保養。`;
+      sBox.innerHTML = `捕捉到最低電壓 <b>${minCrankVolt.toFixed(1)} V</b> ${statusTag}：高於說明書 p.12 的 <b>9.6V</b> 參考門檻（提醒：0.3 秒輪詢可能高於實際瞬間最低點，僅供參考）。`;
     } else {
       sBox.className = 'callout danger';
-      sBox.innerHTML = `最低壓降 <b>${minCrankVolt.toFixed(1)} V</b> ${statusTag}：<b>啟動壓降過低（&lt;9.6V）</b>，電瓶蓄電老化或啟動馬達負載過大！`;
+      sBox.innerHTML = `捕捉到最低電壓 <b>${minCrankVolt.toFixed(1)} V</b> ${statusTag}：<b>≤ 9.6V</b>（說明書 p.12 提示：電池電量不足以啟動引擎或啟動馬達負載過大）。`;
     }
   }
 
@@ -592,28 +624,24 @@
     log(`${name} (${u8.length}B): ${hex(u8)}`);
     try {
       if (name === 'fa02' && u8.length >= 14) {
-        // FAXX_Result unpacks little-endian values: [0]=voltCode, [1]=batType, [2..3]=V*10, [4..5]=A*10, [6]=stage, [7]=SOC%, [8..11]=Ah*10, [12..13]=records
+        // FAXX_Result unpacks little-endian values: [0]=voltCode, [1]=batType, [2..3]=V*10, [4..5]=A*10, [6]=b6, [7]=b7, [8..11]=Ah*10, [12..13]=records
         const v = u16(u8,2) / 10;
         const amp = u16(u8,4) / 10;
-        const stageByte = u8[6];
-        const soc = u8[7];
+        const b6 = u8[6];
+        const b7 = u8[7];
         const ah = u32(u8,8) / 10;
         const recs = u16(u8,12);
 
-        lastVolt = v; lastAmp = amp; lastSoc = soc <= 100 ? soc : null;
+        lastVolt = v; lastAmp = amp; lastB7 = b7;
         el('mV').innerHTML = v.toFixed(1) + '<small>V</small>';
         el('mI').innerHTML = amp.toFixed(1) + '<small>A</small>';
-        el('mSoc').innerHTML = (soc <= 100 ? soc : '--') + '<small>%</small>';
-        el('mSocSub').textContent = soc === 100 && ACTIVE_MODES.has(chargeMode)
-          ? '已充飽 100%（浮充／維持護航中）'
-          : `內部階段碼 ${stageByte}`;
         el('tAcc').innerHTML = ah.toFixed(1) + '<small>Ah</small>';
         el('tRec').textContent = recs.toString();
         el('tTime').textContent = ts();
 
-        const vLabel = u8[0] === 2 ? '12V' : u8[0] === 3 ? '24V' : u8[0] === 1 ? '自動電壓' : `代碼 ${u8[0]}`;
-        const bLabel = BAT_NAMES[u8[1]] || (u8[1] ? `代碼 ${u8[1]}` : '未指定／鋰鐵');
-        el('tBatCfg').textContent = `${vLabel}・${bLabel}（階段碼 ${stageByte}）`;
+        const vLabel = u8[0] === 2 ? '12V(2)' : u8[0] === 3 ? '24V(3)' : u8[0] === 1 ? '自動(1)' : `v0=${u8[0]}`;
+        const bLabel = BAT_NAMES[u8[1]] ? `${BAT_NAMES[u8[1]]}(${u8[1]})` : `b1=${u8[1]}`;
+        el('tBatCfg').textContent = `${vLabel}／${bLabel}／b6=${b6}／b7=${b7}`;
 
         chartPoints.push({ v, i: amp });
         if (chartPoints.length > 160) chartPoints.shift();
@@ -621,28 +649,33 @@
         updateDiagnostics();
       } else if (name === 'fa03' && u8.length >= 6) {
         const alarm = alarms.find(([offset, value]) => u8[offset] === value);
-        el('tAlarm').textContent = alarm ? alarm[2] : '正常（無異常提示）';
+        el('tAlarm').textContent = alarm ? alarm[2] : '未回報已知提示';
       } else if (name === 'fa01' && u8.length >= 6) {
         chargeMode = u8[0];
         activeCurrent = u8[1];
-        const clipCode = u8[2];
+        // 若非寫入流程中且讀回有效 FA01：已確認裝置實際狀態，解除「結果不明」鎖定；若為待機（模式 1）一併清除已送出檔位紀錄以允許重試
+        if (!writing) {
+          startUncertain = false;
+          if (chargeMode === 1) requestedCurrent = null;
+        }
+        const b2 = u8[2];
         const mins = u16(u8,3);
         const hrs = (Math.floor(mins / 6) / 10).toFixed(1);
-        const flag = u8[5];
+        activeFlag = u8[5];
         updateChargeButtons();
 
         const modeName = MODE_NAMES[chargeMode] || `模式 ${chargeMode}`;
         const curName = CUR_NAMES[activeCurrent] || `${activeCurrent}`;
-        const clipText = (clipCode === 0 || clipCode === 1) ? '待機／未導通' : `輸出導通 (b2=${clipCode})`;
-        el('tDur').textContent = `${hrs} Hr（${mins} 分）`;
-        el('tMode').textContent = `${modeName}（模式 ${u8[0]}）／檔位 ${curName}／${clipText}／旗標 ${flag}`;
+        el('tDur').innerHTML = hrs + '<small>Hr</small>';
+        el('tDurMin').textContent = `${mins} 分鐘`;
+        el('tMode').textContent = `${modeName}（模式 ${u8[0]}）／參數 ${curName}／b2=${b2}／u16=${mins}／旗標 ${activeFlag}`;
 
         const badge = el('modeBadge');
         badge.textContent = modeName;
         badge.className = 'badge' + (ACTIVE_MODES.has(chargeMode) ? ' active' : '');
-        el('stageHint').textContent = ACTIVE_MODES.has(chargeMode)
-          ? `${modeName}進行中・${clipText}`
-          : '目前為待機狀態';
+        el('stageHint').textContent = ACTIVE_MODES.has(chargeMode) && stopCurrent() === null
+          ? `裝置回報：${modeName}（缺少原檔位紀錄，若需停機請直接拔除電源）`
+          : `裝置回報：${modeName}`;
         updateDiagnostics();
       } else if (name === 'fa16' && u8.length >= 1) {
         modelId = u8[0];
@@ -654,9 +687,15 @@
   }
 
   async function readOne(name){
-    const c = chars[name]; if (!c || !c.properties.read) return;
-    try { parse(name, await c.readValue()); }
-    catch(e){ log(`讀取 ${name} 失敗：${e.message}`); }
+    const c = chars[name]; if (!c || !c.properties.read) return null;
+    try {
+      const dv = await c.readValue();
+      parse(name, dv);
+      return new Uint8Array(dv.buffer, dv.byteOffset, dv.byteLength);
+    } catch(e){
+      log(`讀取 ${name} 失敗：${e.message}`);
+      return null;
+    }
   }
 
   function canWrite(name){
@@ -665,10 +704,17 @@
       (typeof characteristic.writeValueWithResponse === 'function' || typeof characteristic.writeValue === 'function'));
   }
 
+  // 僅使用裝置回報之有效檔位（鉛酸 0..4、鋰鐵 21..22），或 FA01 已確認寫入成功之 requestedCurrent；未確認送出之檔位絕不用於停止指令
   function stopCurrent(){
-    if (ACTIVE_MODES.has(chargeMode)) {
-      if (activeCurrent !== null && activeCurrent >= 0 && activeCurrent <= 255) return activeCurrent;
-      return requestedCurrent !== null ? requestedCurrent : 1;
+    if (LEAD_STOPPABLE_MODES.has(chargeMode)) {
+      if (activeCurrent !== null && activeCurrent >= 0 && activeCurrent <= 4) return activeCurrent;
+      if (requestedCurrent !== null && requestedCurrent >= 1 && requestedCurrent <= 4) return requestedCurrent;
+      return null;
+    }
+    if (LI_STOPPABLE_MODES.has(chargeMode)) {
+      if (activeCurrent === 21 || activeCurrent === 22) return activeCurrent;
+      if (requestedCurrent === 21 || requestedCurrent === 22) return requestedCurrent;
+      return null;
     }
     if (chargeMode === 1 && requestedCurrent !== null) return requestedCurrent;
     return null;
@@ -682,7 +728,7 @@
       return curVal === '21' || curVal === '22';
     }
     if (mode === 5) {
-      return true; // Supply mode allows immediate 13.5V/5A start; uses selected or default MF/3A
+      return canWrite('fa02');
     }
     if (!batVal || !curVal) return false;
     if (mode === 15) {
@@ -696,9 +742,9 @@
 
   function updateChargeButtons(){
     const ready = !writing && server?.connected && modelId === 2 && canWrite('fa01');
-    el('btnStart').disabled = !(ready && chargeMode === 1 && requestedCurrent === null && canStartSelectedMode());
+    el('btnStart').disabled = !(ready && chargeMode === 1 && requestedCurrent === null && !startUncertain && canStartSelectedMode());
     el('btnStop').disabled = !(ready && stopCurrent() !== null);
-    el('btnCrankCapture').disabled = !(server?.connected && chars.fa02);
+    el('btnCrankCapture').disabled = !(server?.connected && chars.fa02 && chargeMode === 1);
   }
 
   async function writeCharge(name, payload){
@@ -725,33 +771,42 @@
     const rawCur = $('chargeCurrent')?.value ? Number($('chargeCurrent').value) : (mode === 5 ? 2 : 0);
     const current = start ? rawCur : stopCurrent();
     const batteryType = $('batteryType')?.value ? Number($('batteryType').value) : 2;
-    const force = Boolean($('chkForce')?.checked);
+    const force = Boolean($('chkForce')?.checked) && (mode === 8 || mode === 5);
+    const expectedFlag = force ? (mode === 8 ? 2 : 1) : 0;
 
     writing = true;
     busy = true;
     updateChargeButtons();
     el('chargeStatus').textContent = start ? `正在送出${meta.name}指令…` : '正在送出停止指令…';
+    let fa01Attempted = false;
+    let fa01Sent = false;
     try {
+      let expectedIssAmp = null;
       if (!start) {
+        if (!server?.connected || !canWrite('fa01')) throw new Error('充電器已斷線或無法寫入 fa01');
+        fa01Attempted = true;
         await writeCharge('fa01', Uint8Array.of(1, current, 0, 0, 0, 0));
+        fa01Sent = true;
       } else {
-        requestedCurrent = current;
-        // Step 1: W01 mode command on FA01
+        if (!server?.connected || !canWrite('fa01')) throw new Error('充電器已斷線或無法寫入 fa01');
+        // 送出前不預先寫入 requestedCurrent；僅在 FA01 寫入獲回應後標記為已送出
+        fa01Attempted = true;
         await writeCharge('fa01', Uint8Array.of(mode, current, 0, 0, 0, 0));
+        fa01Sent = true;
+        requestedCurrent = current;
+        startUncertain = false;
 
-        // Step 1b: Optional Force Output command 300ms later (Android StSnLi$7$1 / PlSuIs$4$1)
-        if (force && (mode === 8 || mode === 5)) {
+        if (force) {
           await wait(300);
-          await writeCharge('fa01', Uint8Array.of(0, 0, 0, 0, 0, mode === 8 ? 2 : 1));
+          await writeCharge('fa01', Uint8Array.of(0, 0, 0, 0, 0, expectedFlag));
         }
 
-        // Step 2: Mode-specific battery/current parameter follow-up 1000ms later (Android SetBattery$1)
         if (mode === 8) {
-          // LiFePO4 mode does not write FA02; it only reads back FA01 & FA02
+          // Android SetBattery$1 in LiFePO4 mode only reads back FA01 & FA02
         } else if (mode === 15) {
           await wait(1000);
-          const ampTenths = current === 4 ? 80 : current === 3 ? 56 : 30;
-          await writeCharge('fa12', Uint8Array.of(ampTenths & 0xff, (ampTenths >> 8) & 0xff, 0, 0));
+          expectedIssAmp = current === 4 ? 80 : current === 3 ? 56 : 30;
+          await writeCharge('fa12', Uint8Array.of(expectedIssAmp & 0xff, (expectedIssAmp >> 8) & 0xff, 0, 0));
         } else {
           await wait(1000);
           const settings = new Uint8Array(14);
@@ -762,19 +817,96 @@
 
       await wait(500);
       if (!server?.connected) throw new Error('充電器已斷線');
-      const value = await chars.fa01.readValue();
-      parse('fa01', value);
-      await readOne('fa02');
-      const expectedMode = start ? mode : 1;
-      const gotMode = value.byteLength >= 6 ? value.getUint8(0) : -1;
-      const confirmed = gotMode === expectedMode || (start && mode === 8 && gotMode === 9);
-      if (confirmed && !start) requestedCurrent = null;
-      el('chargeStatus').textContent = confirmed
-        ? (start ? `裝置已回報${meta.name}模式，請看面板充電燈或電流確認已開始輸出。` : '裝置已回報待機。')
-        : '指令已送出，尚未讀到預期狀態。請查看充電器面板燈號。';
+      const fa01Bytes = await readOne('fa01');
+      if (!fa01Bytes || fa01Bytes.length < 6) throw new Error('FA01 回讀失敗或長度不足');
+      const fa02Bytes = await readOne('fa02');
+
+      if (!start) {
+        startUncertain = false;
+        const stopped = fa01Bytes[0] === 1;
+        if (stopped) requestedCurrent = null;
+        el('chargeStatus').textContent = stopped
+          ? '裝置已回報待機，請確認充電器面板充電燈已熄滅。'
+          : '停止指令已送出，但尚未讀回待機狀態，請立即查看充電器面板！';
+      } else {
+        const gotMode = fa01Bytes[0];
+        const gotCur = fa01Bytes[1];
+        const gotFlag = fa01Bytes[5];
+        const modeOk = gotMode === mode || (mode === 8 && gotMode === 9);
+        const curOk = gotCur === current;
+        let detailChecks = [`模式=${gotMode}`, `檔位=${CUR_NAMES[gotCur] || gotCur}`];
+        let paramMismatch = !curOk;
+        let readUnconfirmed = false;
+
+        startUncertain = false;
+        if (gotMode === 1) {
+          requestedCurrent = null;
+        }
+
+        if (mode !== 8 && mode !== 15) {
+          if (!fa02Bytes || fa02Bytes.length < 14) {
+            readUnconfirmed = true;
+            detailChecks.push('FA02=未確認(本次回讀失敗或封包不完整)');
+          } else {
+            const v0 = fa02Bytes[0], b1 = fa02Bytes[1];
+            if (v0 !== 2 || b1 !== batteryType) paramMismatch = true;
+            detailChecks.push(`FA02=${v0}/${BAT_NAMES[b1] || b1}`);
+          }
+        } else if (mode === 15) {
+          const fa12Bytes = await readOne('fa12');
+          if (!fa12Bytes || fa12Bytes.length < 4) {
+            readUnconfirmed = true;
+            detailChecks.push('FA12=未確認(本次回讀失敗或不足4B)');
+          } else {
+            const gotAmp = u16(fa12Bytes, 0);
+            if (gotAmp !== expectedIssAmp) paramMismatch = true;
+            detailChecks.push(`FA12=${(gotAmp/10).toFixed(1)}A`);
+          }
+        }
+
+        if (force) {
+          if (gotFlag === expectedFlag) {
+            detailChecks.push(`強制旗標=${gotFlag}`);
+          } else {
+            readUnconfirmed = true;
+            detailChecks.push(`強制旗標=未確認(回讀${gotFlag})`);
+          }
+        }
+
+        if (!modeOk) {
+          el('chargeStatus').textContent = gotMode === 1
+            ? '指令已送出但裝置仍回報待機（未啟動），請檢查鱷魚夾與面板燈號後重試。'
+            : '指令已送出，尚未讀到預期模式。請查看充電器面板。';
+        } else if (paramMismatch || readUnconfirmed) {
+          el('chargeStatus').textContent = `裝置已回報${meta.name}，但部分設定未確認或不一致（${detailChecks.join('、')}），請核對面板燈號與電流！`;
+        } else if (mode === 2 && !force) {
+          el('chargeStatus').textContent = `裝置已回報標準模式（${detailChecks.join('、')}），請看面板充電燈或電流確認已開始充電。`;
+        } else {
+          el('chargeStatus').textContent = `裝置已回報${meta.name}（${detailChecks.join('、')}），此進階選項待實機驗證，請務必看面板燈號與電流確認實際輸出。`;
+        }
+      }
     } catch(e){
       log('充電操作失敗：' + e.message);
-      el('chargeStatus').textContent = '無法確認操作結果。請查看充電器面板。';
+      if (start && server?.connected) {
+        const recoveryFa01 = await readOne('fa01');
+        if (recoveryFa01 && recoveryFa01.length >= 6) {
+          startUncertain = false;
+          if (recoveryFa01[0] === 1) {
+            requestedCurrent = null;
+            el('chargeStatus').textContent = fa01Sent
+              ? '後續參數寫入或確認失敗，但已讀回裝置仍在待機，可檢查後重試。'
+              : '啟動指令未成功送出，已讀回確認裝置仍在待機，可重新嘗試。';
+          } else {
+            el('chargeStatus').textContent = '無法確認完整操作結果（裝置已離開待機），請查看充電器面板或按停止充電！';
+          }
+        } else {
+          if (fa01Attempted && !fa01Sent) startUncertain = true;
+          el('chargeStatus').textContent = '無法確認操作結果（狀態回讀亦失敗），請查看充電器面板或按重新讀取確認待機後重試。';
+        }
+      } else {
+        if (start && !fa01Sent) startUncertain = false;
+        el('chargeStatus').textContent = '無法確認操作結果。請查看充電器面板。';
+      }
     } finally {
       writing = false;
       busy = false;
@@ -803,28 +935,31 @@
     clearInterval(crankTimer); crankTimer = null;
     if (typeof clearTimeout === 'function') clearTimeout(crankTimeout);
     crankTimeout = null;
-    if ($('btnCrankCapture')) $('btnCrankCapture').textContent = '開始壓降捕捉（30 秒）';
+    if ($('btnCrankCapture')) $('btnCrankCapture').textContent = '開始監測最低電壓（30 秒）';
     renderCrankResult();
   }
 
   function toggleCrankCapture(){
-    if (!server?.connected) return;
+    if (!server?.connected || chargeMode !== 1) return;
     if (capturingCrank) {
       stopCrankCapture();
       return;
     }
-    minCrankVolt = lastVolt !== null && lastVolt >= 4.0 ? lastVolt : null;
+    // 修正未發動即顯示優良：開始監測時清空舊最低值，待新取樣進入且偵測到實際壓降才對照 9.6V 門檻
+    baselineCrankVolt = lastVolt !== null && lastVolt >= 4.0 ? lastVolt : null;
+    minCrankVolt = null;
+    crankSamples = 0;
     capturingCrank = true;
-    if ($('btnCrankCapture')) $('btnCrankCapture').textContent = '停止捕捉（監測中…）';
+    if ($('btnCrankCapture')) $('btnCrankCapture').textContent = '停止監測（取樣中…）';
     renderCrankResult();
     clearInterval(crankTimer);
     crankTimer = setInterval(async () => {
-      if (busy || !server?.connected) return;
+      if (busy || !server?.connected || chargeMode !== 1) return;
       busy = true;
       await readOne('fa02');
       busy = false;
     }, CRANK_POLL_MS);
-    clearTimeout(crankTimeout);
+    if (typeof clearTimeout === 'function') clearTimeout(crankTimeout);
     crankTimeout = setTimeout(stopCrankCapture, 30000);
   }
 
@@ -832,12 +967,9 @@
     try {
       el('btnConnect').disabled = true;
       setStatus('正在尋找充電器…', 'busy');
+      // 維持已在 iPhone 16 Pro Bluefy 實測成功的單一完整名稱篩選
       device = await navigator.bluetooth.requestDevice({
-        filters: [
-          { name: 'Sc1000 series charger' },
-          { namePrefix: 'SC1000' },
-          { namePrefix: 'BC1000' }
-        ],
+        filters: [{ name: 'Sc1000 series charger' }],
         optionalServices: [SERVICE]
       });
       log(`選擇裝置：${device.name || '(無名稱)'}`);
@@ -868,8 +1000,8 @@
       el('btnRefresh').disabled = false; el('btnDisconnect').disabled = false; el('btnConnect').disabled = true;
       await readAll();
       if (!server.connected) return;
-      el('chargeStatus').textContent = modelId === 2 && canWrite('fa01')
-        ? '請點選上方車款快速帶入，或依電瓶標示選擇模式、種類與充電電流。'
+      el('chargeStatus').textContent = modelId === 2 && canWrite('fa01') && canWrite('fa02')
+        ? '請依電瓶本體標示選擇種類和充電電流（首次實機請先測試標準充電）。'
         : '目前無法確認此裝置支援充電控制。';
       clearInterval(pollTimer); pollTimer = setInterval(poll, POLL_MS);
     } catch(e){
@@ -883,14 +1015,15 @@
   function onDisconnected(){
     clearInterval(pollTimer);
     stopCrankCapture();
-    modelId = chargeMode = activeCurrent = requestedCurrent = null;
-    lastVolt = lastAmp = lastSoc = null;
+    modelId = chargeMode = activeCurrent = activeFlag = requestedCurrent = null;
+    startUncertain = false;
+    lastVolt = lastAmp = lastB7 = null;
     updateChargeButtons();
     el('chargeStatus').textContent = '連線已中斷，請到充電器面板確認充電狀態。';
     el('modeBadge').textContent = '離線';
     el('modeBadge').className = 'badge';
     el('stageHint').textContent = '連線已中斷';
-    for (const id of ['mV','mI','mSoc','tAcc','tDur','tAlarm','tMode','tBatCfg','tModel','tRec','tTime']) el(id).textContent = '--';
+    for (const id of ['mV','mI','tAcc','tDur','tDurMin','tAlarm','tMode','tBatCfg','tModel','tRec','tTime']) el(id).textContent = '--';
     log('連線已中斷');
     setStatus('連線已中斷', 'err');
     el('btnRefresh').disabled = true; el('btnDisconnect').disabled = true; el('btnConnect').disabled = writing || !navigator.bluetooth;
@@ -908,13 +1041,17 @@
 
   if ($('btnApplyAh')) {
     $('btnApplyAh').onclick = () => {
-      const ah = Number($('ahHelper')?.value || 0);
-      if (ah <= 0) return;
-      if (selectedMode() === 8) {
-        $('chargeCurrent').value = ah >= 50 ? '22' : '21';
-      } else {
-        $('chargeCurrent').value = ah <= 15 ? '1' : ah <= 45 ? '2' : ah <= 80 ? '3' : '4';
+      if (selectedMode() === 8) return;
+      const rawStr = String($('ahHelper')?.value || '').trim();
+      const ah = Number(rawStr);
+      if (!rawStr || !Number.isInteger(ah) || ah < 3 || ah > 200) {
+        el('ahMsg').textContent = '⚠️ 請輸入 3–200 Ah 之間的整數容量（超出範圍不自動帶入電流）。';
+        return;
       }
+      $('chargeCurrent').value = ah <= 15 ? '1' : ah <= 45 ? '2' : ah <= 80 ? '3' : '4';
+      el('ahMsg').textContent = ah > 120
+        ? `已依 Android 級距帶入 10A（提醒：說明書標示充電適用 3–120Ah，${ah}Ah 屬於 3–200Ah 保養維護範圍）。`
+        : `已依 ${ah}Ah 帶入建議電流檔位。`;
       updateChargeButtons();
     };
   }
@@ -926,6 +1063,8 @@
         if (!p) return;
         $('vehiclePresets').querySelectorAll('.chip').forEach(c => c.classList.toggle('active', c === btn));
         if ($('workMode')) $('workMode').value = p.mode;
+        if ($('chkSafetyConfirm')) $('chkSafetyConfirm').checked = false;
+        if ($('chkForce')) $('chkForce').checked = false;
         syncModeUI(p.current);
         if ($('batteryType')) $('batteryType').value = p.batteryType;
         if ($('chargeCurrent')) $('chargeCurrent').value = p.current;
@@ -949,7 +1088,7 @@
   }
 
   if ($('btnCrankCapture')) $('btnCrankCapture').onclick = toggleCrankCapture;
-  if ($('btnCrankReset')) $('btnCrankReset').onclick = () => { minCrankVolt = null; renderCrankResult(); };
+  if ($('btnCrankReset')) $('btnCrankReset').onclick = () => { baselineCrankVolt = null; minCrankVolt = null; crankSamples = 0; renderCrankResult(); };
 
   el('btnCopy').onclick = async () => {
     const text = `UA: ${navigator.userAgent}\n` + Object.keys(raw).sort().map(k=>`${k}: ${raw[k]}`).join('\n') + '\n---\n' + logLines.join('\n');
