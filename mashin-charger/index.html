@@ -207,7 +207,7 @@
       chars = {};
       const all = await service.getCharacteristics();
       for (const c of all) {
-        const name = c.uuid.slice(4, 8);
+        const name = c.uuid.slice(4, 8).toLowerCase();
         chars[name] = c;
         const p = c.properties;
         log(`特徵值 ${name}：${[p.read&&'read',p.write&&'write',p.writeWithoutResponse&&'writeNR',p.notify&&'notify',p.indicate&&'indicate'].filter(Boolean).join(',')}`);
