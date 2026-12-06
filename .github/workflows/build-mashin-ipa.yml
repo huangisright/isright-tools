@@ -1,0 +1,87 @@
+name: Build Mashin BC-1000 iOS IPA
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - "mashin-charger/**"
+      - ".github/workflows/build-mashin-ipa.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  build-ipa:
+    name: Build Unsigned iOS IPA (iOS 14.0+ / iPhone 7+)
+    runs-on: macos-15
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Sync latest mashin-charger/index.html & AppIcons
+        run: python3 mashin-charger/ios/scripts/prepare_assets.py
+
+      - name: Run WebBLE bridge end-to-end protocol tests
+        run: node mashin-charger/ios/scripts/test_webble_bridge.cjs
+
+      - name: Generate Xcode project via XcodeGen
+        run: |
+          if ! command -v xcodegen >/dev/null 2>&1; then
+            brew install xcodegen
+          fi
+          cd mashin-charger/ios
+          xcodegen generate
+
+      - name: Compile iOS Release .app (arm64, iOS 14.0+)
+        run: |
+          cd mashin-charger/ios
+          xcodebuild build \
+            -project MashinBC1000.xcodeproj \
+            -scheme MashinBC1000 \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination "generic/platform=iOS" \
+            -derivedDataPath build \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO
+
+      - name: Verify bundled Web resources & package .ipa
+        run: |
+          cd mashin-charger/ios
+          APP_PATH="build/Build/Products/Release-iphoneos/MashinBC1000.app"
+          test -d "$APP_PATH"
+          test -f "$APP_PATH/Web/index.html" -o -f "$APP_PATH/index.html"
+          test -f "$APP_PATH/Web/webble-bridge.js" -o -f "$APP_PATH/webble-bridge.js"
+
+          rm -rf Payload MashinBC1000-iOS.ipa
+          mkdir -p Payload
+          cp -R "$APP_PATH" Payload/MashinBC1000.app
+          codesign --force --deep --sign - Payload/MashinBC1000.app
+          ditto -c -k --sequesterRsrc --keepParent Payload MashinBC1000-iOS.ipa
+          ls -lh MashinBC1000-iOS.ipa
+
+      - name: Upload .ipa to Actions Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: MashinBC1000-iOS-ipa
+          path: mashin-charger/ios/MashinBC1000-iOS.ipa
+          if-no-files-found: error
+
+      - name: Publish direct-download .ipa to GitHub Releases
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="mashin-bc1000-ios"
+          TITLE="麻新 BC-1000 iOS 離線獨立版（支援 iPhone 7 / iOS 14+）"
+          NOTES="自動由最新 mashin-charger/index.html 與 CoreBluetooth 橋接殼打包（Commit: ${GITHUB_SHA::7}）。下載 MashinBC1000-iOS.ipa 後可用 Sideloadly / AltStore / TrollStore 安裝至 iPhone 7（iOS 14.0–15.8.x）或新款 iPhone。"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release edit "$TAG" --title "$TITLE" --notes "$NOTES"
+            gh release upload "$TAG" mashin-charger/ios/MashinBC1000-iOS.ipa --clobber
+          else
+            gh release create "$TAG" mashin-charger/ios/MashinBC1000-iOS.ipa --title "$TITLE" --notes "$NOTES"
+          fi
