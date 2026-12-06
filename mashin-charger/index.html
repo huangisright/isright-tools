@@ -146,9 +146,9 @@
 <div class="card">
   <h2>充電與供電控制 <span class="hint" id="modeVoltHint">說明書標示最高 14.0–15.0 V</span></h2>
   <div class="grid">
-    <label class="wide" style="grid-column:1 / -1">工作模式（首次實機請先驗證「標準充電」）
+    <label class="wide" style="grid-column:1 / -1">工作模式
       <select id="workMode">
-        <option value="2">標準充電（12V 鉛酸日常保養・優先實測）</option>
+        <option value="2">標準充電（12V 鉛酸日常保養・已實機驗證）</option>
         <option value="3">雪地充電（低溫或 EFB 回充・待實機驗證）</option>
         <option value="5">DC 供電模式（13.5V 5A・待實機驗證）</option>
         <option value="15">ISS 起停高壓模式（15.8V 須斷負極・待實機驗證）</option>
@@ -247,6 +247,7 @@
 
   <table style="margin-top:10px">
     <tr><td>藍牙回報名稱（FA16）</td><td id="tModel">--</td></tr>
+    <tr><td>機身編號／名稱（FA17）</td><td id="tSerial">--</td></tr>
     <tr><td>裝置狀態（FA01）</td><td id="tMode">--</td></tr>
     <tr><td>FA02 附加欄位</td><td id="tBatCfg">--</td></tr>
     <tr><td>充電器提示（FA03）</td><td id="tAlarm" aria-live="polite">--</td></tr>
@@ -256,7 +257,7 @@
 </div>
 
 <div class="card">
-  <h2>待機電壓量測對照（說明書 p.11–12） <span class="hint">須拔除市電且處於待機</span></h2>
+  <h2>免插市電・電壓量測對照（說明書 p.11–12） <span class="hint">拔除市電會自動轉模式 10</span></h2>
   <div class="tabs" id="testTabs">
     <button type="button" class="tab active" data-test="B">1. 靜態電壓</button>
     <button type="button" class="tab" data-test="S">2. 啟動壓降紀錄</button>
@@ -264,8 +265,8 @@
   </div>
 
   <div id="testPaneB">
-    <div class="note">請確認<b>未插 AC 市電、車輛熄火靜置</b>，對照說明書 p.11 門檻（&lt; 11.6V 建議立即充電；測試頁百分比欄位一併列出供參考）：</div>
-    <div class="callout" id="testResultB" style="margin-top:8px">連線且確認為待機（模式 1）後顯示對照結果。</div>
+    <div class="note">請確認<b>未插 AC 市電（裝置回報模式 10）、車輛熄火靜置</b>，對照說明書 p.11 門檻（&lt; 11.6V 建議立即充電）：</div>
+    <div class="callout" id="testResultB" style="margin-top:8px">連線且處於免插電測試（模式 10–12）或待機（模式 1）後顯示對照結果。</div>
   </div>
 
   <div id="testPaneS" hidden>
@@ -279,7 +280,7 @@
 
   <div id="testPaneC" hidden>
     <div class="note">請確認<b>未插 AC 市電且引擎已發動運轉</b>，對照說明書 p.12 發電機輸出區間（13.5V–15.8V；智慧充電車款可能因調節器策略出現低電壓或間歇無輸出）：</div>
-    <div class="callout" id="testResultC" style="margin-top:8px">連線且確認為待機（模式 1）後顯示對照數值。</div>
+    <div class="callout" id="testResultC" style="margin-top:8px">連線且處於免插電測試（模式 10–12）或待機（模式 1）後顯示對照數值。</div>
   </div>
 </div>
 
@@ -324,14 +325,14 @@
   const CRANK_POLL_MS = 280;
 
   const MODE_NAMES = {
-    1: '待機',
+    1: '插電待機',
     2: '標準充電',
     3: '雪地充電',
     4: '強效救援 (16.5V)',
     5: 'DC 供電 (13.5V)',
     8: '鋰鐵充電 (14.6V)',
     9: '鋰鐵充電 (9)',
-    10: '電池測試 (10)',
+    10: '免插電測試 (10)',
     11: '啟動測試 (11)',
     12: '充電系統測試 (12)',
     15: 'ISS 起停高壓 (15.8V)',
@@ -340,6 +341,7 @@
     32: '自訂模式 (32)',
     33: '自訂供電 (33)'
   };
+  const TEST_MODES = new Set([10, 11, 12]);
   const LEAD_STOPPABLE_MODES = new Set([2, 3, 4, 5, 15, 30, 31, 32, 33]);
   const LI_STOPPABLE_MODES = new Set([8, 9]);
   const ACTIVE_MODES = new Set([...LEAD_STOPPABLE_MODES, ...LI_STOPPABLE_MODES]);
@@ -407,10 +409,14 @@
   const logLines = [];
   const chartPoints = [];
   let device = null, server = null, service = null, chars = {}, pollTimer = null, crankTimer = null, crankTimeout = null, busy = false;
-  let modelId = null, chargeMode = null, activeCurrent = null, activeFlag = null, requestedCurrent = null, startUncertain = false, writing = false;
-  let lastVolt = null, lastAmp = null, lastB7 = null;
+  let connSeq = 0, activeConnId = 0, activeDisconnectListener = null;
+  let modelId = null, chargeMode = null, modeConfirmed = false, modeEpoch = 0, activeCurrent = null, activeFlag = null, requestedCurrent = null, startUncertain = false, writing = false;
+  let lastVolt = null, lastAmp = null, diagVolt = null, diagB7 = null, diagHasFreshSample = false, pollFailCount = 0;
   let baselineCrankVolt = null, minCrankVolt = null, crankSamples = 0, capturingCrank = false;
   let currentUiMode = 2;
+
+  const isDiagAllowedMode = (m) => m === 1 || TEST_MODES.has(m);
+  const errMsg = (e) => (e && (e.message || e.name)) ? (e.message || e.name) : (typeof e === 'string' && e ? e : '藍牙無回應（可能已超出連線距離）');
 
   if (!navigator.bluetooth) { el('unsupported').hidden = false; el('btnConnect').disabled = true; }
 
@@ -537,65 +543,99 @@
     `;
   }
 
-  function updateDiagnostics(){
+  function updateDiagnostics(fromVerifiedRead = false){
     const bBox = el('testResultB');
     const cBox = el('testResultC');
-    if (lastVolt === null || chargeMode === null) return;
+    const sBox = el('testResultS');
+    if (chargeMode === null && !modeConfirmed) return;
 
-    // 修正誤判：只要充電器不是「模式 1（待機）」（例如正在標準充電或 DC 供電輸出 14V），一律阻擋全部車況檢測判讀
-    if (chargeMode !== 1) {
-      const activeMsg = `目前裝置為「<b>${MODE_NAMES[chargeMode] || '模式 ' + chargeMode}</b>」（讀值 ${lastVolt.toFixed(1)} V 為充電器工作電壓，並非車況量測值）。請先停止輸出確認回到待機，並拔除 AC 市電後再對照。`;
+    // 修正 FA01 讀取失敗仍沿用舊模式判讀：當最近一次無法確認有效工作模式時，維持連線與原始電壓顯示，但立即暫停車況判讀
+    if (!modeConfirmed) {
+      const unconfMsg = '最近一次裝置狀態（FA01）讀取未成功，無法確認當前工作模式；已暫停車況判讀（原始電壓仍顯示於上方），待重新讀到有效模式後自動恢復。';
+      bBox.className = 'callout warn';
+      bBox.innerHTML = unconfMsg;
+      cBox.className = 'callout warn';
+      cBox.innerHTML = unconfMsg;
+      if (capturingCrank) stopCrankCapture();
+      sBox.className = 'callout warn';
+      sBox.innerHTML = unconfMsg;
+      return;
+    }
+
+    // 僅允許免插市電測試模式（實機拔除 AC 自動進入模式 10，以及 11/12）或插電待機（模式 1）；任何充電／供電輸出模式一律阻擋
+    if (!isDiagAllowedMode(chargeMode)) {
+      const voltInfo = lastVolt !== null ? `（讀值 ${lastVolt.toFixed(1)} V 為充電器工作電壓，並非車況量測值）` : '';
+      const activeMsg = `目前裝置為「<b>${MODE_NAMES[chargeMode] || '模式 ' + chargeMode}</b>」${voltInfo}。請先停止輸出並拔除 AC 市電（轉為模式 10）後再對照。`;
       bBox.className = 'callout warn';
       bBox.innerHTML = activeMsg;
       cBox.className = 'callout warn';
       cBox.innerHTML = activeMsg;
       if (capturingCrank) stopCrankCapture();
-      const sBox = el('testResultS');
       sBox.className = 'callout warn';
       sBox.innerHTML = activeMsg;
       return;
     }
 
-    // 1. 靜態電壓對照（僅依說明書 p.11 明載之 < 11.6V 門檻）
-    const b7Txt = lastB7 !== null ? `（原始欄位 b7=${lastB7}）` : '';
-    if (lastVolt < 6.0) {
-      bBox.className = 'callout warn';
-      bBox.innerHTML = `目前讀值 <b>${lastVolt.toFixed(1)} V</b>：低於說明書測試範圍（6V–16V），請確認鱷魚夾是否接妥。`;
-    } else if (lastVolt < 11.6) {
-      bBox.className = 'callout danger';
-      bBox.innerHTML = `待機電壓讀值 <b>${lastVolt.toFixed(1)} V</b> ${b7Txt}：<b>低於說明書 11.6V 門檻</b>（說明書建議立即對電池充電）。`;
-    } else if (lastVolt <= 16.0) {
-      bBox.className = 'callout info';
-      bBox.innerHTML = `待機電壓讀值 <b>${lastVolt.toFixed(1)} V</b> ${b7Txt}：高於 11.6V 立即充電門檻（請自行確認未插 AC 市電且引擎已熄火靜置）。`;
-    } else {
-      bBox.className = 'callout warn';
-      bBox.innerHTML = `待機電壓讀值 <b>${lastVolt.toFixed(1)} V</b>：超出 12V 電瓶測試範圍（6V–16V）。`;
+    // 車況判讀與壓降監測僅採用通過 modeEpoch 核對的主動讀取樣本（diagVolt），不受延遲送達的 FA02 通知影響
+    if (!diagHasFreshSample || diagVolt === null) {
+      const waitMsg = `目前已進入「<b>${MODE_NAMES[chargeMode] || '模式 ' + chargeMode}</b>」，正在等待讀取此狀態下的最新電壓樣本…`;
+      bBox.className = 'callout';
+      bBox.innerHTML = waitMsg;
+      cBox.className = 'callout';
+      cBox.innerHTML = waitMsg;
+      if (!capturingCrank && minCrankVolt === null) {
+        sBox.className = 'callout';
+        sBox.innerHTML = waitMsg;
+      }
+      return;
     }
 
-    // 2. 啟動壓降捕捉更新（僅在待機模式且已開始監測後記錄新取樣點）
-    if (capturingCrank && lastVolt >= 4.0) {
+    const acNote = chargeMode === 10
+      ? '實機拔除 AC 市電回報模式 10'
+      : TEST_MODES.has(chargeMode)
+      ? `APK 測試模式代碼 ${chargeMode}（待實機驗證）`
+      : '目前為插電待機（模式 1），建議拔除 AC 插頭（轉為模式 10）後量測';
+
+    // 1. 靜態電壓對照（僅依說明書 p.11 明載之 < 11.6V 門檻）
+    const b7Txt = diagB7 !== null ? `（原始欄位 b7=${diagB7}）` : '';
+    if (diagVolt < 6.0) {
+      bBox.className = 'callout warn';
+      bBox.innerHTML = `目前讀值 <b>${diagVolt.toFixed(1)} V</b>：低於說明書測試範圍（6V–16V），請確認鱷魚夾是否接妥。`;
+    } else if (diagVolt < 11.6) {
+      bBox.className = 'callout danger';
+      bBox.innerHTML = `量測電壓 <b>${diagVolt.toFixed(1)} V</b> ${b7Txt}：<b>低於說明書 11.6V 門檻</b>（說明書建議立即對電池充電；${acNote}）。`;
+    } else if (diagVolt <= 16.0) {
+      bBox.className = TEST_MODES.has(chargeMode) ? 'callout ok' : 'callout info';
+      bBox.innerHTML = `量測電壓 <b>${diagVolt.toFixed(1)} V</b> ${b7Txt}：高於 11.6V 立即充電門檻（${acNote}；請確認引擎已熄火靜置）。`;
+    } else {
+      bBox.className = 'callout warn';
+      bBox.innerHTML = `量測電壓 <b>${diagVolt.toFixed(1)} V</b>：超出 12V 電瓶測試範圍（6V–16V）。`;
+    }
+
+    // 2. 啟動壓降捕捉更新（僅在本次為通過 modeEpoch 核對的主動 FA02 讀取時才納入取樣，徹底隔絕延遲通知覆寫）
+    if (fromVerifiedRead && capturingCrank && diagVolt >= 4.0) {
       crankSamples++;
-      if (baselineCrankVolt === null) baselineCrankVolt = lastVolt;
-      minCrankVolt = minCrankVolt === null ? lastVolt : Math.min(minCrankVolt, lastVolt);
+      if (baselineCrankVolt === null) baselineCrankVolt = diagVolt;
+      minCrankVolt = minCrankVolt === null ? diagVolt : Math.min(minCrankVolt, diagVolt);
       renderCrankResult();
     }
 
-    // 3. 發動電壓對照（僅依說明書 p.12 明載之 13.5V–15.8V 區間，並提示須自行確認引擎運轉中）
-    if (lastVolt >= 13.5 && lastVolt <= 15.8) {
+    // 3. 發動電壓對照（僅依說明書 p.12 明載之 13.5V–15.8V 區間）
+    if (diagVolt >= 13.5 && diagVolt <= 15.8) {
       cBox.className = 'callout info';
-      cBox.innerHTML = `待機量測電壓 <b>${lastVolt.toFixed(1)} V</b>：落在說明書 p.12 發電機正常參考區間（13.5V–15.8V；請確認未插 AC 市電且引擎正在運轉中）。`;
-    } else if (lastVolt > 15.8) {
+      cBox.innerHTML = `量測電壓 <b>${diagVolt.toFixed(1)} V</b>：落在說明書 p.12 發電機正常參考區間（13.5V–15.8V；${acNote}，請確認引擎正在運轉中）。`;
+    } else if (diagVolt > 15.8) {
       cBox.className = 'callout danger';
-      cBox.innerHTML = `待機量測電壓 <b>${lastVolt.toFixed(1)} V</b>：高於說明書 15.8V 上限，請參考說明書 p.12 確認車輛發電設計或穩壓器狀態。`;
+      cBox.innerHTML = `量測電壓 <b>${diagVolt.toFixed(1)} V</b>：高於說明書 15.8V 上限，請參考說明書 p.12 確認車輛發電設計或穩壓器狀態。`;
     } else {
       cBox.className = 'callout';
-      cBox.innerHTML = `待機量測電壓 <b>${lastVolt.toFixed(1)} V</b>：低於 13.5V（若尚未發動引擎屬正常靜態電壓；若已發動，說明書 p.12 提醒智慧充電車款可能間歇無輸出，可開大燈與冷氣負載再觀察）。`;
+      cBox.innerHTML = `量測電壓 <b>${diagVolt.toFixed(1)} V</b>：低於 13.5V（${acNote}；若尚未發動引擎屬正常靜態電壓，若已發動可開大燈與冷氣負載解除充電制御再觀察）。`;
     }
   }
 
   function renderCrankResult(){
     const sBox = el('testResultS');
-    if (chargeMode !== null && chargeMode !== 1) return;
+    if (!modeConfirmed || (chargeMode !== null && !isDiagAllowedMode(chargeMode))) return;
     if (minCrankVolt === null) {
       sBox.className = 'callout';
       sBox.textContent = capturingCrank
@@ -618,7 +658,8 @@
     }
   }
 
-  function parse(name, dv){
+  function parse(name, dv, fromCurrentEpochRead = false){
+    pollFailCount = 0;
     const u8 = new Uint8Array(dv.buffer, dv.byteOffset, dv.byteLength);
     showRaw(name, u8);
     log(`${name} (${u8.length}B): ${hex(u8)}`);
@@ -632,7 +673,8 @@
         const ah = u32(u8,8) / 10;
         const recs = u16(u8,12);
 
-        lastVolt = v; lastAmp = amp; lastB7 = b7;
+        // 通知與主動讀取皆更新上方即時顯示（mV、mI、tAcc、走勢圖）；但僅通過 modeEpoch 核對的主動讀取（fromCurrentEpochRead）可更新車況判讀與壓降樣本
+        lastVolt = v; lastAmp = amp;
         el('mV').innerHTML = v.toFixed(1) + '<small>V</small>';
         el('mI').innerHTML = amp.toFixed(1) + '<small>A</small>';
         el('tAcc').innerHTML = ah.toFixed(1) + '<small>Ah</small>';
@@ -646,13 +688,45 @@
         chartPoints.push({ v, i: amp });
         if (chartPoints.length > 160) chartPoints.shift();
         renderChart();
-        updateDiagnostics();
+
+        if (!modeConfirmed || !isDiagAllowedMode(chargeMode)) {
+          diagHasFreshSample = false;
+          diagVolt = null; diagB7 = null;
+          updateDiagnostics(false);
+        } else if (fromCurrentEpochRead) {
+          diagVolt = v; diagB7 = b7;
+          diagHasFreshSample = true;
+          updateDiagnostics(true);
+        }
       } else if (name === 'fa03' && u8.length >= 6) {
         const alarm = alarms.find(([offset, value]) => u8[offset] === value);
         el('tAlarm').textContent = alarm ? alarm[2] : '未回報已知提示';
-      } else if (name === 'fa01' && u8.length >= 6) {
+      } else if (name === 'fa01') {
+        if (u8.length < 6) {
+          modeEpoch++;
+          modeConfirmed = false;
+          diagHasFreshSample = false;
+          diagVolt = null; diagB7 = null;
+          baselineCrankVolt = null; minCrankVolt = null; crankSamples = 0;
+          updateChargeButtons();
+          updateDiagnostics(false);
+          return;
+        }
+        const wasConfirmed = modeConfirmed;
+        const prevMode = chargeMode;
         chargeMode = u8[0];
         activeCurrent = u8[1];
+        modeConfirmed = true;
+        // 只要模式發生改變或剛從未確認狀態恢復，立即推進 modeEpoch 並清除舊診斷樣本與舊壓降基準，丟棄切換前已在途中的 FA02 讀取
+        if (!wasConfirmed || prevMode !== chargeMode) {
+          modeEpoch++;
+          diagHasFreshSample = false;
+          diagVolt = null; diagB7 = null;
+          baselineCrankVolt = null;
+          minCrankVolt = null;
+          crankSamples = 0;
+          if (capturingCrank && isDiagAllowedMode(chargeMode)) renderCrankResult();
+        }
         // 若非寫入流程中且讀回有效 FA01：已確認裝置實際狀態，解除「結果不明」鎖定；若為待機（模式 1）一併清除已送出檔位紀錄以允許重試
         if (!writing) {
           startUncertain = false;
@@ -672,28 +746,59 @@
 
         const badge = el('modeBadge');
         badge.textContent = modeName;
-        badge.className = 'badge' + (ACTIVE_MODES.has(chargeMode) ? ' active' : '');
+        badge.className = 'badge' + (ACTIVE_MODES.has(chargeMode) ? ' active' : TEST_MODES.has(chargeMode) ? ' warn' : '');
         el('stageHint').textContent = ACTIVE_MODES.has(chargeMode) && stopCurrent() === null
           ? `裝置回報：${modeName}（缺少原檔位紀錄，若需停機請直接拔除電源）`
+          : TEST_MODES.has(chargeMode)
+          ? `裝置回報：${modeName}（未接 AC 市電；若要充電請先插上市電）`
           : `裝置回報：${modeName}`;
+        if (!writing && TEST_MODES.has(chargeMode)) {
+          el('chargeStatus').textContent = `目前為測試狀態（模式 ${chargeMode}，實機於拔除 AC 市電時回報模式 10）；若要開始充電，請先插上 AC 電源待裝置回到插電待機（模式 1）。`;
+        } else if (!writing && prevMode !== null && TEST_MODES.has(prevMode) && chargeMode === 1) {
+          el('chargeStatus').textContent = '已回到插電待機（模式 1），請依電瓶本體標示選擇種類和充電電流。';
+        }
         updateDiagnostics();
       } else if (name === 'fa16' && u8.length >= 1) {
         modelId = u8[0];
         updateChargeButtons();
         const nameStr = new TextDecoder().decode(u8.slice(1)).replace(/\0+$/,'').trim();
         el('tModel').textContent = `${nameStr || '(無名稱)'}（ID ${u8[0]}）`;
+      } else if (name === 'fa17' && u8.length >= 1) {
+        const serialStr = new TextDecoder().decode(u8).replace(/\0+$/,'').trim();
+        el('tSerial').textContent = serialStr || '(無內容)';
       }
-    } catch(e){ log(`解析 ${name} 失敗：${e.message}`); }
+    } catch(e){ log(`解析 ${name} 失敗：${errMsg(e)}`); }
   }
 
-  async function readOne(name){
-    const c = chars[name]; if (!c || !c.properties.read) return null;
+  async function readOne(name, expectedConnId = activeConnId){
+    const cid = expectedConnId;
+    const c = chars[name];
+    if (!cid || cid !== activeConnId || !c || !c.properties.read) return null;
+    const startModeEpoch = modeEpoch;
     try {
       const dv = await c.readValue();
-      parse(name, dv);
+      if (cid !== activeConnId) return null;
+      // 若在等待 FA02 讀取返回期間，FA01 通知已切換工作模式（modeEpoch 改變），直接丟棄這筆切換前發出的舊讀取結果
+      if (name === 'fa02' && startModeEpoch !== modeEpoch) {
+        pollFailCount = 0;
+        log('略過模式切換前已發出的 FA02 舊讀取結果');
+        return null;
+      }
+      parse(name, dv, name === 'fa02' && startModeEpoch === modeEpoch);
       return new Uint8Array(dv.buffer, dv.byteOffset, dv.byteLength);
     } catch(e){
-      log(`讀取 ${name} 失敗：${e.message}`);
+      if (cid !== activeConnId) return null;
+      log(`讀取 ${name} 失敗：${errMsg(e)}`);
+      if (name === 'fa01') {
+        modeEpoch++;
+        modeConfirmed = false;
+        diagHasFreshSample = false;
+        diagVolt = null; diagB7 = null;
+        baselineCrankVolt = null; minCrankVolt = null; crankSamples = 0;
+        el('stageHint').textContent = '裝置狀態（FA01）讀取未確認';
+        updateChargeButtons();
+        updateDiagnostics(false);
+      }
       return null;
     }
   }
@@ -742,19 +847,22 @@
 
   function updateChargeButtons(){
     const ready = !writing && server?.connected && modelId === 2 && canWrite('fa01');
-    el('btnStart').disabled = !(ready && chargeMode === 1 && requestedCurrent === null && !startUncertain && canStartSelectedMode());
+    el('btnStart').disabled = !(ready && modeConfirmed && chargeMode === 1 && requestedCurrent === null && !startUncertain && canStartSelectedMode());
     el('btnStop').disabled = !(ready && stopCurrent() !== null);
-    el('btnCrankCapture').disabled = !(server?.connected && chars.fa02 && chargeMode === 1);
+    el('btnCrankCapture').disabled = !(server?.connected && chars.fa02 && modeConfirmed && isDiagAllowedMode(chargeMode));
   }
 
-  async function writeCharge(name, payload){
-    if (!server?.connected || !canWrite(name)) throw new Error('充電器已斷線或無法寫入 ' + name);
+  async function writeCharge(name, payload, expectedConnId = activeConnId){
+    if (!expectedConnId || expectedConnId !== activeConnId || !server?.connected || !canWrite(name)) {
+      throw new Error('充電器已斷線或無法寫入 ' + name);
+    }
     const characteristic = chars[name];
     if (typeof characteristic.writeValueWithResponse === 'function') {
       await characteristic.writeValueWithResponse(payload);
     } else {
       await characteristic.writeValue(payload);
     }
+    if (expectedConnId !== activeConnId) throw new Error('連線已變更');
     log(`寫入 ${name}：${hex(payload)}`);
   }
 
@@ -762,6 +870,8 @@
 
   async function setCharging(start){
     if ((start ? el('btnStart') : el('btnStop')).disabled) return;
+    const opConnId = activeConnId;
+    if (!opConnId) return;
     if (busy) {
       el('chargeStatus').textContent = '正在讀取狀態，請稍候再按一次。';
       return;
@@ -785,41 +895,47 @@
       if (!start) {
         if (!server?.connected || !canWrite('fa01')) throw new Error('充電器已斷線或無法寫入 fa01');
         fa01Attempted = true;
-        await writeCharge('fa01', Uint8Array.of(1, current, 0, 0, 0, 0));
+        await writeCharge('fa01', Uint8Array.of(1, current, 0, 0, 0, 0), opConnId);
         fa01Sent = true;
       } else {
         if (!server?.connected || !canWrite('fa01')) throw new Error('充電器已斷線或無法寫入 fa01');
         // 送出前不預先寫入 requestedCurrent；僅在 FA01 寫入獲回應後標記為已送出
         fa01Attempted = true;
-        await writeCharge('fa01', Uint8Array.of(mode, current, 0, 0, 0, 0));
+        await writeCharge('fa01', Uint8Array.of(mode, current, 0, 0, 0, 0), opConnId);
         fa01Sent = true;
         requestedCurrent = current;
         startUncertain = false;
 
         if (force) {
           await wait(300);
-          await writeCharge('fa01', Uint8Array.of(0, 0, 0, 0, 0, expectedFlag));
+          if (opConnId !== activeConnId) return;
+          await writeCharge('fa01', Uint8Array.of(0, 0, 0, 0, 0, expectedFlag), opConnId);
         }
 
         if (mode === 8) {
           // Android SetBattery$1 in LiFePO4 mode only reads back FA01 & FA02
         } else if (mode === 15) {
           await wait(1000);
+          if (opConnId !== activeConnId) return;
           expectedIssAmp = current === 4 ? 80 : current === 3 ? 56 : 30;
-          await writeCharge('fa12', Uint8Array.of(expectedIssAmp & 0xff, (expectedIssAmp >> 8) & 0xff, 0, 0));
+          await writeCharge('fa12', Uint8Array.of(expectedIssAmp & 0xff, (expectedIssAmp >> 8) & 0xff, 0, 0), opConnId);
         } else {
           await wait(1000);
+          if (opConnId !== activeConnId) return;
           const settings = new Uint8Array(14);
           settings.set([2, batteryType]); // W02 voltage code 2 is 12 V.
-          await writeCharge('fa02', settings);
+          await writeCharge('fa02', settings, opConnId);
         }
       }
 
       await wait(500);
+      if (opConnId !== activeConnId) return;
       if (!server?.connected) throw new Error('充電器已斷線');
-      const fa01Bytes = await readOne('fa01');
+      const fa01Bytes = await readOne('fa01', opConnId);
+      if (opConnId !== activeConnId) return;
       if (!fa01Bytes || fa01Bytes.length < 6) throw new Error('FA01 回讀失敗或長度不足');
-      const fa02Bytes = await readOne('fa02');
+      const fa02Bytes = await readOne('fa02', opConnId);
+      if (opConnId !== activeConnId) return;
 
       if (!start) {
         startUncertain = false;
@@ -853,7 +969,8 @@
             detailChecks.push(`FA02=${v0}/${BAT_NAMES[b1] || b1}`);
           }
         } else if (mode === 15) {
-          const fa12Bytes = await readOne('fa12');
+          const fa12Bytes = await readOne('fa12', opConnId);
+          if (opConnId !== activeConnId) return;
           if (!fa12Bytes || fa12Bytes.length < 4) {
             readUnconfirmed = true;
             detailChecks.push('FA12=未確認(本次回讀失敗或不足4B)');
@@ -886,9 +1003,11 @@
         }
       }
     } catch(e){
-      log('充電操作失敗：' + e.message);
+      if (opConnId !== activeConnId) return;
+      log('充電操作失敗：' + errMsg(e));
       if (start && server?.connected) {
-        const recoveryFa01 = await readOne('fa01');
+        const recoveryFa01 = await readOne('fa01', opConnId);
+        if (opConnId !== activeConnId) return;
         if (recoveryFa01 && recoveryFa01.length >= 6) {
           startUncertain = false;
           if (recoveryFa01[0] === 1) {
@@ -908,26 +1027,57 @@
         el('chargeStatus').textContent = '無法確認操作結果。請查看充電器面板。';
       }
     } finally {
-      writing = false;
-      busy = false;
-      if (!server?.connected) el('btnConnect').disabled = !navigator.bluetooth;
-      updateChargeButtons();
+      if (opConnId === activeConnId) {
+        writing = false;
+        busy = false;
+        if (!server?.connected) el('btnConnect').disabled = !navigator.bluetooth;
+        updateChargeButtons();
+      }
     }
   }
 
   async function readAll(){
-    if (busy || !server || !server.connected) return;
+    const cid = activeConnId;
+    if (!cid || busy || !server || !server.connected) return;
     busy = true;
-    for (const n of READS) await readOne(n);
-    busy = false;
+    try {
+      for (const n of READS) {
+        if (cid !== activeConnId || !server?.connected) return;
+        await readOne(n, cid);
+      }
+    } finally {
+      if (cid === activeConnId) busy = false;
+    }
   }
 
   async function poll(){
-    if (busy || !server || !server.connected) return;
+    const pollConnId = activeConnId;
+    if (!pollConnId || busy || !server || !server.connected) return;
     busy = true;
-    await readOne('fa02');
-    if (!capturingCrank) await readOne('fa01');
-    busy = false;
+    let r1 = null, r2 = null;
+    try {
+      // 先讀取 FA01 確認當前模式，再讀取 FA02 電壓樣本；每次返回皆核對連線序號，避免舊連線延遲回應汙染新連線
+      r1 = await readOne('fa01', pollConnId);
+      if (pollConnId !== activeConnId) return;
+      r2 = await readOne('fa02', pollConnId);
+    } finally {
+      if (pollConnId === activeConnId) busy = false;
+    }
+    if (pollConnId !== activeConnId) return;
+    // Bluefy 走遠超出範圍時可能不觸發 gattserverdisconnected 而持續回傳讀取失敗；連續 3 次雙特徵讀取皆失敗即自動重置當前連線
+    if (!r2 && !r1) {
+      pollFailCount++;
+      if (pollFailCount >= 3 && !writing) {
+        log('連續多次讀取無回應，自動重置連線狀態以便重新連線');
+        const staleDev = device;
+        handleDisconnect(pollConnId);
+        if (staleDev?.gatt?.connected) {
+          try { staleDev.gatt.disconnect(); } catch (_) {}
+        }
+      }
+    } else {
+      pollFailCount = 0;
+    }
   }
 
   function stopCrankCapture(){
@@ -940,46 +1090,81 @@
   }
 
   function toggleCrankCapture(){
-    if (!server?.connected || chargeMode !== 1) return;
+    if (!server?.connected || !modeConfirmed || !isDiagAllowedMode(chargeMode)) return;
     if (capturingCrank) {
       stopCrankCapture();
       return;
     }
-    // 修正未發動即顯示優良：開始監測時清空舊最低值，待新取樣進入且偵測到實際壓降才對照 9.6V 門檻
-    baselineCrankVolt = lastVolt !== null && lastVolt >= 4.0 ? lastVolt : null;
+    // 僅採用當前模式下已通過 modeEpoch 核對的主動讀取樣本（diagVolt）作為起始基準，否則待第一筆主動讀取樣本寫入基準
+    baselineCrankVolt = (diagHasFreshSample && diagVolt !== null && diagVolt >= 4.0) ? diagVolt : null;
     minCrankVolt = null;
     crankSamples = 0;
     capturingCrank = true;
     if ($('btnCrankCapture')) $('btnCrankCapture').textContent = '停止監測（取樣中…）';
     renderCrankResult();
     clearInterval(crankTimer);
+    const captureConnId = activeConnId;
     crankTimer = setInterval(async () => {
-      if (busy || !server?.connected || chargeMode !== 1) return;
+      if (captureConnId !== activeConnId || busy || !server?.connected || !modeConfirmed || !isDiagAllowedMode(chargeMode)) return;
       busy = true;
-      await readOne('fa02');
-      busy = false;
+      try {
+        await readOne('fa02', captureConnId);
+      } finally {
+        if (captureConnId === activeConnId) busy = false;
+      }
     }, CRANK_POLL_MS);
     if (typeof clearTimeout === 'function') clearTimeout(crankTimeout);
     crankTimeout = setTimeout(stopCrankCapture, 30000);
   }
 
+  function detachDeviceListener(dev, fn){
+    if (dev && fn && typeof dev.removeEventListener === 'function') {
+      try { dev.removeEventListener('gattserverdisconnected', fn); } catch (_) {}
+    }
+  }
+
+  function resetSessionState(){
+    server = null; service = null; chars = {}; busy = false; writing = false;
+    clearInterval(pollTimer); pollTimer = null;
+    stopCrankCapture();
+    modelId = chargeMode = activeCurrent = activeFlag = requestedCurrent = null;
+    modeConfirmed = false; modeEpoch = 0; startUncertain = false; diagHasFreshSample = false; pollFailCount = 0;
+    lastVolt = lastAmp = diagVolt = diagB7 = null;
+  }
+
   async function connect(){
+    const myConnId = ++connSeq;
+    activeConnId = myConnId;
+    let myDevice = null;
+    let myListener = null;
     try {
+      detachDeviceListener(device, activeDisconnectListener);
+      activeDisconnectListener = null;
+      resetSessionState();
+      updateChargeButtons();
       el('btnConnect').disabled = true;
       setStatus('正在尋找充電器…', 'busy');
       // 維持已在 iPhone 16 Pro Bluefy 實測成功的單一完整名稱篩選
-      device = await navigator.bluetooth.requestDevice({
+      myDevice = await navigator.bluetooth.requestDevice({
         filters: [{ name: 'Sc1000 series charger' }],
         optionalServices: [SERVICE]
       });
-      log(`選擇裝置：${device.name || '(無名稱)'}`);
-      device.addEventListener('gattserverdisconnected', onDisconnected);
+      if (myConnId !== activeConnId) return;
+      device = myDevice;
+      log(`選擇裝置：${myDevice.name || '(無名稱)'}`);
+      myListener = () => handleDisconnect(myConnId);
+      activeDisconnectListener = myListener;
+      myDevice.addEventListener('gattserverdisconnected', myListener);
       setStatus('連線中…', 'busy');
-      server = await device.gatt.connect();
-      service = await server.getPrimaryService(SERVICE);
+      const myServer = await myDevice.gatt.connect();
+      if (myConnId !== activeConnId) return;
+      server = myServer;
+      service = await myServer.getPrimaryService(SERVICE);
+      if (myConnId !== activeConnId) return;
       log('已找到服務 ' + SERVICE);
       chars = {};
       const all = await service.getCharacteristics();
+      if (myConnId !== activeConnId) return;
       for (const c of all) {
         const name = c.uuid.slice(4, 8).toLowerCase();
         chars[name] = c;
@@ -990,40 +1175,55 @@
         const c = chars[n];
         if (c && (c.properties.notify || c.properties.indicate)) {
           try {
-            c.addEventListener('characteristicvaluechanged', (ev) => parse(n, ev.target.value));
+            c.addEventListener('characteristicvaluechanged', (ev) => {
+              if (myConnId === activeConnId) parse(n, ev.target.value);
+            });
             await c.startNotifications();
             log(`已訂閱 ${n} 通知`);
-          } catch(e){ log(`訂閱 ${n} 失敗：${e.message}`); }
+          } catch(e){ log(`訂閱 ${n} 失敗：${errMsg(e)}`); }
         }
       }
-      setStatus(`已連線：${device.name || '充電器'}`, 'on');
+      if (myConnId !== activeConnId || !server?.connected) return;
+      setStatus(`已連線：${myDevice.name || '充電器'}`, 'on');
       el('btnRefresh').disabled = false; el('btnDisconnect').disabled = false; el('btnConnect').disabled = true;
       await readAll();
-      if (!server.connected) return;
-      el('chargeStatus').textContent = modelId === 2 && canWrite('fa01') && canWrite('fa02')
-        ? '請依電瓶本體標示選擇種類和充電電流（首次實機請先測試標準充電）。'
-        : '目前無法確認此裝置支援充電控制。';
+      if (myConnId !== activeConnId || !server?.connected) return;
+      if (modelId === 2 && canWrite('fa01') && canWrite('fa02')) {
+        if (TEST_MODES.has(chargeMode)) {
+          el('chargeStatus').textContent = `目前為測試狀態（模式 ${chargeMode}，實機於拔除 AC 市電時回報模式 10）；若要開始充電，請先插上 AC 電源。`;
+        } else {
+          el('chargeStatus').textContent = '請依電瓶本體標示選擇種類和充電電流。';
+        }
+      } else {
+        el('chargeStatus').textContent = '目前無法確認此裝置支援充電控制。';
+      }
       clearInterval(pollTimer); pollTimer = setInterval(poll, POLL_MS);
     } catch(e){
-      if (device && device.gatt.connected) device.gatt.disconnect();
+      detachDeviceListener(myDevice, myListener);
+      if (myConnId === activeConnId) activeConnId = 0;
+      if (myDevice && myDevice.gatt?.connected) {
+        try { myDevice.gatt.disconnect(); } catch (_) {}
+      }
+      if (myConnId !== connSeq) return;
       el('btnConnect').disabled = !navigator.bluetooth;
-      log('連線失敗：' + e.message);
-      setStatus(e.name === 'NotFoundError' ? '已取消或找不到充電器' : '連線失敗：' + e.message, 'err');
+      log('連線失敗：' + errMsg(e));
+      setStatus(e?.name === 'NotFoundError' ? '已取消或找不到充電器' : '連線失敗：' + errMsg(e), 'err');
     }
   }
 
-  function onDisconnected(){
-    clearInterval(pollTimer);
-    stopCrankCapture();
-    modelId = chargeMode = activeCurrent = activeFlag = requestedCurrent = null;
-    startUncertain = false;
-    lastVolt = lastAmp = lastB7 = null;
+  function handleDisconnect(connId){
+    // 忽略過期連線延遲送達的斷線事件，並避免手動重置與事件回呼重複觸發
+    if (!connId || connId !== activeConnId) return;
+    activeConnId = 0;
+    detachDeviceListener(device, activeDisconnectListener);
+    activeDisconnectListener = null;
+    resetSessionState();
     updateChargeButtons();
     el('chargeStatus').textContent = '連線已中斷，請到充電器面板確認充電狀態。';
     el('modeBadge').textContent = '離線';
     el('modeBadge').className = 'badge';
     el('stageHint').textContent = '連線已中斷';
-    for (const id of ['mV','mI','tAcc','tDur','tDurMin','tAlarm','tMode','tBatCfg','tModel','tRec','tTime']) el(id).textContent = '--';
+    for (const id of ['mV','mI','tAcc','tDur','tDurMin','tAlarm','tMode','tBatCfg','tModel','tSerial','tRec','tTime']) el(id).textContent = '--';
     log('連線已中斷');
     setStatus('連線已中斷', 'err');
     el('btnRefresh').disabled = true; el('btnDisconnect').disabled = true; el('btnConnect').disabled = writing || !navigator.bluetooth;
@@ -1037,7 +1237,14 @@
   el('btnStart').onclick = () => setCharging(true);
   el('btnStop').onclick = () => setCharging(false);
   el('btnRefresh').onclick = readAll;
-  el('btnDisconnect').onclick = () => { if (device && device.gatt.connected) device.gatt.disconnect(); };
+  el('btnDisconnect').onclick = () => {
+    const cid = activeConnId;
+    const dev = device;
+    handleDisconnect(cid);
+    if (dev && dev.gatt?.connected) {
+      try { dev.gatt.disconnect(); } catch (_) {}
+    }
+  };
 
   if ($('btnApplyAh')) {
     $('btnApplyAh').onclick = () => {
