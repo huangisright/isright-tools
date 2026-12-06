@@ -15,3 +15,11 @@ signin/
 
 # 系統雜檔
 .DS_Store
+
+# Mashin BC-1000 iOS 打包產物忽略，但允許 AppIcon 靜態圖示資源
+mashin-charger/ios/build/
+mashin-charger/ios/Payload/
+mashin-charger/ios/*.ipa
+mashin-charger/ios/*.xcodeproj/
+!mashin-charger/ios/Assets.xcassets/
+!mashin-charger/ios/Assets.xcassets/**
