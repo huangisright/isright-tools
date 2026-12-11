@@ -1146,7 +1146,7 @@
       setStatus('正在尋找充電器…', 'busy');
       // 維持已在 iPhone 16 Pro Bluefy 實測成功的單一完整名稱篩選
       myDevice = await navigator.bluetooth.requestDevice({
-        filters: [{ name: 'Sc1000 series charger' }],
+        filters: [{ name: 'Sc1000 series charger' }, { namePrefix: 'BCD-' }, { namePrefix: 'SC' }],
         optionalServices: [SERVICE]
       });
       if (myConnId !== activeConnId) return;
