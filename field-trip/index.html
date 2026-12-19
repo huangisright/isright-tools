@@ -184,7 +184,7 @@ db.ref('.info/connected').on('value',s=>{$('#net').textContent=s.val()?'':'離�
 
 const q=new URLSearchParams(location.search);
 const T=(q.get('t')||'').replace(/[^a-z0-9]/g,'');
-let K=q.get('k')||(T&&ls.get('ft-k-'+T))||'';
+let K=q.get('s')==='1'?'':(q.get('k')||(T&&ls.get('ft-k-'+T))||'');
 const base=location.origin+location.pathname;
 const H0=location.hash.slice(1);
 const R=p=>db.ref(`trips/${T}/${p}`);
@@ -352,7 +352,7 @@ async function savePlan(){
 function share(){
   const stu=base+'?t='+T,tea=base+'?t='+T+'&k='+K;
   return `<div class="wrap form"><h3>學生連結</h3>
-  <div class="linkbox">讓學生用手機相機掃，或把連結貼到群組。<code>${esc(stu)}</code><button data-act="copy" data-v="${esc(stu)}">複製學生連結</button><br><div id="qr"></div></div>
+  <div class="linkbox">讓學生用手機相機掃，或把連結貼到群組。<code>${esc(stu)}</code><button data-act="copy" data-v="${esc(stu)}">複製學生連結</button> <a href="${esc(stu)}&s=1" target="_blank" rel="noopener">在這支手機預覽學生畫面</a><br><div id="qr"></div></div>
   <h3 style="margin-top:28px">老師連結</h3>
   <div class="linkbox"><b style="color:var(--red)">只給帶隊老師。</b>拿到這個連結的人可以看到全部學生的位置。<code>${esc(tea)}</code><button data-act="copy" data-v="${esc(tea)}">複製老師連結</button></div></div>`;
 }
