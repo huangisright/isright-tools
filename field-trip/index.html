@@ -171,6 +171,9 @@ const dir=v=>['北','東北','東','東南','南','西南','西','西北'][Math.
 const mapUrl=p=>`https://www.google.com/maps?q=${p.lat},${p.lng}`;
 const rand=(n,abc='abcdefghjkmnpqrstuvwxyz23456789')=>{const a=crypto.getRandomValues(new Uint32Array(n));return [...a].map(x=>abc[x%abc.length]).join('')};
 const ls={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}},del:k=>{try{localStorage.removeItem(k)}catch(e){}}};
+const recent={all:()=>{try{return JSON.parse(ls.get('ft-recent')||'[]')}catch(e){return []}},
+  put:(t,role,name)=>{const r=recent.all().filter(x=>x.t!==t);r.unshift({t,role,name:name||'',at:Date.now()});ls.set('ft-recent',JSON.stringify(r.slice(0,12)))},
+  drop:t=>ls.set('ft-recent',JSON.stringify(recent.all().filter(x=>x.t!==t)))};
 const getPos=()=>new Promise(r=>{if(!navigator.geolocation)return r(null);navigator.geolocation.getCurrentPosition(p=>r({lat:+p.coords.latitude.toFixed(6),lng:+p.coords.longitude.toFixed(6),acc:Math.round(p.coords.accuracy)}),()=>r(null),{enableHighAccuracy:true,timeout:9000,maximumAge:20000})});
 let tt;function toast(m){const e=$('#toast');e.textContent=m;e.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>e.classList.remove('on'),2600)}
 let onYes=null;
@@ -221,14 +224,16 @@ const nameOf=c=>S.names[parseInt(c.slice(1),10)-1]||S.snames[c]||'';
     listenStudent();
   }
 })();
-function fail(m){$('#app').innerHTML=`<div class="st"><h3 style="margin-top:30px">${esc(m)}</h3></div>`}
+function fail(m){if(T&&/刪除|結束|無效/.test(m))recent.drop(T);$('#app').innerHTML=`<div class="st"><h3 style="margin-top:30px">${esc(m)}</h3></div>`}
 
 /* ================= 建立活動 ================= */
 function landing(){
   $('#tripName').textContent='建立活動';
   $('#app').innerHTML=`<section class="hero"><div class="wrap"><h2>帶學生出門，<br>一眼看出誰還沒到。</h2>
   <p>建好活動後會拿到兩個連結：老師連結（給帶隊老師）和學生連結（掃 QR code）。學生不需要帳號：選代號、自己填名字和手機，這些只有帶隊老師看得到。</p></div></section>
-  <div class="wrap form"><form id="newTrip">
+  ${(()=>{const r=recent.all();if(!r.length)return '';const d=t=>{const x=new Date(t);return (x.getMonth()+1)+'/'+x.getDate()+' '+hm(t)};
+    return `<div class="wrap form" style="padding-bottom:0"><h3>我最近的活動</h3><ul class="stops">${r.map(x=>`<li><span class="t small">${x.role==='teacher'||ls.get('ft-k-'+x.t)?'老師':'學生'}</span><span class="p"><a href="${esc(base+'?t='+x.t)}" style="color:inherit">${esc(x.name||x.t)}</a></span><a href="${esc(base+'?t='+x.t)}"><button tabindex="-1">回到這個活動</button></a><span class="n">上次打開 ${d(x.at)}</span></li>`).join('')}</ul><p class="small mute">只記在這支手機。活動刪除後會自動從清單消失。</p></div>`})()}
+  <div class="wrap form"><form id="newTrip"><h3>建立新活動</h3>
     <label for="fName">活動名稱</label><input id="fName" required maxlength="40" placeholder="例如：全國科展 12/19">
     <label for="fN">學生人數</label><input id="fN" type="number" inputmode="numeric" min="1" max="99" value="20" required>
     <label for="fG">每組幾人 <small>（看板依組別排列）</small></label><input id="fG" type="number" inputmode="numeric" min="1" max="12" value="4" required>
@@ -254,6 +259,7 @@ function listenTeacher(){
   R('public').on('value',s=>{
     S.pub=s.val();
     if(!S.pub)return fail('這個活動已經刪除。');
+    recent.put(T,'teacher',S.pub.name);
     const id=S.pub.cp?.id||null;
     if(id!==S.cpSub){
       if(S.cpSub)R('checkins/'+S.cpSub).off();
@@ -420,6 +426,7 @@ function listenStudent(){
   R('public').on('value',s=>{
     const prev=S.pub?.cp?.id;S.pub=s.val();
     if(!S.pub)return fail('這個活動已經結束了。');
+    if(prev===undefined)recent.put(T,'student',S.pub.name);
     const id=S.pub.cp?.id||null;
     if(id!==S.cpSub){
       if(S.cpSub&&S.me)R(`checkins/${S.cpSub}/${S.me}`).off();
@@ -535,7 +542,7 @@ document.addEventListener('click',async e=>{
   else if(a==='saveSet'){await R('public').update({name:$('#sName').value.trim().slice(0,40),phones:$('#sPh').value.trim().slice(0,300)});toast('已儲存')}
   else if(a==='saveNames'){S.names=$('#sNames').value.split('\n').map(s=>s.trim());ls.set('ft-names-'+T,S.names.join('\n'));toast('名單已存在這支手機')}
   else if(a==='clearPos')ask('清除所有報到紀錄與位置？','全部學生的名字、位置、電話、報到紀錄與走散警示都會刪除，無法復原。行程會保留。','清除',()=>ask('再確認一次','確定要刪除這次活動的全部位置資料嗎？','確定刪除',async()=>{await Promise.all(['pos','lost','checkins','phones','names'].map(p=>R(p).remove()));await R('public/cp').set(null);toast('位置資料已清除')}));
-  else if(a==='delTrip')ask('刪除整個活動？','行程、報到紀錄、位置全部刪除，學生和老師連結都會失效，無法復原。','刪除',()=>ask('再確認一次','真的要刪除「'+(S.pub.name||'這個活動')+'」嗎？','確定刪除',async()=>{await db.ref('trips/'+T).remove();ls.del('ft-k-'+T);ls.del('ft-names-'+T);location.href=base}));
+  else if(a==='delTrip')ask('刪除整個活動？','行程、報到紀錄、位置全部刪除，學生和老師連結都會失效，無法復原。','刪除',()=>ask('再確認一次','真的要刪除「'+(S.pub.name||'這個活動')+'」嗎？','確定刪除',async()=>{await db.ref('trips/'+T).remove();recent.drop(T);ls.del('ft-k-'+T);ls.del('ft-names-'+T);location.href=base}));
   else if(a==='pick'){S.me=$('#pickCode').value;ls.set('ft-me-'+T,S.me);const ph=ls.get('ft-ph-'+T),nm=ls.get('ft-nm-'+T);if(ph)R('phones/'+S.me).set(ph).catch(()=>{});if(nm)R('names/'+S.me).set(nm).catch(()=>{});S.cpSub='__';listenStudentCp();render()}
   else if(a==='unpick'){setAuto(false);if(S.cpSub&&S.me)R(`checkins/${S.cpSub}/${S.me}`).off();if(S.me){if(ls.get('ft-ph-'+T))R('phones/'+S.me).remove().catch(()=>{});if(ls.get('ft-nm-'+T))R('names/'+S.me).remove().catch(()=>{})}S.me='';ls.del('ft-me-'+T);render()}
   else if(a==='here')checkIn();
