@@ -190,11 +190,11 @@ const base=location.origin+location.pathname;
 const H0=location.hash.slice(1);
 const R=p=>db.ref(`trips/${T}/${p}`);
 
-const S={mode:'',tab:'board',pub:null,checks:{},pos:{},lost:{},phones:{},me:'',names:[],busy:false,editing:false,cpSub:null,seenLost:{}};
+const S={mode:'',tab:'board',pub:null,checks:{},pos:{},lost:{},phones:{},snames:{},me:'',names:[],busy:false,editing:false,cpSub:null,seenLost:{}};
 const n=()=>S.pub?.n||20, gsz=()=>S.pub?.g||4;
 const codes=()=>Array.from({length:n()},(_,i)=>'A'+pad(i+1));
 const groups=()=>{const c=codes(),g=[];for(let i=0;i<c.length;i+=gsz())g.push(c.slice(i,i+gsz()));return g};
-const nameOf=c=>S.names[parseInt(c.slice(1),10)-1]||'';
+const nameOf=c=>S.names[parseInt(c.slice(1),10)-1]||S.snames[c]||'';
 
 /* ================= 進入點 ================= */
 (async()=>{
@@ -217,7 +217,7 @@ function fail(m){$('#app').innerHTML=`<div class="st"><h3 style="margin-top:30px
 function landing(){
   $('#tripName').textContent='建立活動';
   $('#app').innerHTML=`<section class="hero"><div class="wrap"><h2>帶學生出門，<br>一眼看出誰還沒到。</h2>
-  <p>建好活動後會拿到兩個連結：老師連結（給帶隊老師）和學生連結（掃 QR code）。學生只用代號，不需要帳號，也不填姓名。</p></div></section>
+  <p>建好活動後會拿到兩個連結：老師連結（給帶隊老師）和學生連結（掃 QR code）。學生不需要帳號：選代號、自己填名字和手機，這些只有帶隊老師看得到。</p></div></section>
   <div class="wrap form"><form id="newTrip">
     <label for="fName">活動名稱</label><input id="fName" required maxlength="40" placeholder="例如：全國科展 12/19">
     <label for="fN">學生人數</label><input id="fN" type="number" inputmode="numeric" min="1" max="99" value="20" required>
@@ -254,6 +254,7 @@ function listenTeacher(){
   },e=>fail('讀取失敗：'+e.message));
   R('pos').on('value',s=>{S.pos=s.val()||{};render()});
   R('phones').on('value',s=>{S.phones=s.val()||{};render()});
+  R('names').on('value',s=>{S.snames=s.val()||{};render()});
   R('lost').on('value',s=>{
     S.lost=s.val()||{};
     const fresh=Object.keys(S.lost).filter(c=>!S.seenLost[c]);
@@ -367,11 +368,11 @@ function settings(){
   <label for="sPh">帶隊老師聯絡方式 <small>（學生端看得到）</small></label><textarea id="sPh" rows="3" maxlength="300">${esc(P.phones||'')}</textarea>
   <div class="btns"><button class="main" data-act="saveSet">儲存</button></div>
   <h3 style="margin-top:32px">代號對照名單</h3>
-  <p class="small mute">一行一個名字，第 1 行是 A01。<b>只存在這支手機</b>，不會上傳；其他老師要看名字，請在他自己的手機貼一次。</p>
+  <p class="small mute">學生通常會自己填名字；這裡是備用。一行一個名字，第 1 行是 A01，<b>只存在這支手機</b>，不會上傳，而且會蓋過學生自己填的。</p>
   <textarea id="sNames" rows="8">${esc(S.names.join('\n').replace(/\n+$/,''))}</textarea>
   <div class="btns"><button data-act="saveNames">存在這支手機</button></div>
   <h3 style="margin-top:32px">結束與清除</h3>
-  <p class="small mute">學生留的電話和位置一樣，只有老師看得到，清除時一起刪掉。</p>
+  <p class="small mute">學生自己填的名字、電話和位置一樣，只有老師看得到，清除時一起刪掉。</p>
   <p class="small mute">老師頁每次打開，會自動清掉 18 小時以前的位置。活動結束後請手動清除。</p>
   <div class="btns"><button class="danger" data-act="clearPos">清除所有報到紀錄與位置</button><button class="danger" data-act="delTrip">刪除整個活動</button></div></div>`;
 }
@@ -410,14 +411,15 @@ function student(){
     <div class="contact"><b>帶隊老師</b>${P.phones?esc(P.phones):'（老師還沒填聯絡方式）'}</div>
     <h3>今日行程</h3>${stopList(false)}
     <button class="lostbtn" data-act="lost">我走散了</button>
-    <p class="small mute">位置只在你按「我到了」或「我走散了」的那一刻傳一次。位置和電話只有帶隊老師看得到，活動結束後會刪除。</p>
+    <p class="small mute">位置只在你按「我到了」或「我走散了」的那一刻傳一次。名字、位置和電話只有帶隊老師看得到，活動結束後會刪除。</p>
   </div>`;
 }
 function phoneCard(){
-  const ph=ls.get('ft-ph-'+T);
-  if(ph&&!S.editPhone)return `<div class="contact"><b>我的手機</b>${esc(ph)}　<button data-act="editPhone" style="min-height:36px;border-width:1px;font-size:14px;margin-left:6px">修改</button><br><span class="small mute">走散時老師可以直接打給你。</span></div>`;
-  return `<div class="contact" style="border:2px solid var(--y)"><b>留下你的手機號碼</b><span class="small mute">走散時老師可以直接打給你。只有帶隊老師看得到，活動結束後刪除。</span>
-  <input id="myPhone" type="tel" inputmode="tel" autocomplete="tel" maxlength="20" placeholder="09xx-xxx-xxx" value="${esc(ph||'')}" style="margin:8px 0">
+  const nm=ls.get('ft-nm-'+T)||'',ph=ls.get('ft-ph-'+T)||'';
+  if((nm||ph)&&!S.editPhone)return `<div class="contact"><b>我的資料</b>${esc(nm||'（沒填名字）')}${ph?'　'+esc(ph):''}　<button data-act="editPhone" style="min-height:36px;border-width:1px;font-size:14px;margin-left:6px">修改</button><br><span class="small mute">只有帶隊老師看得到，走散時老師可以直接打給你。</span></div>`;
+  return `<div class="contact" style="border:2px solid var(--y)"><b>填寫你的名字和手機</b><span class="small mute">讓老師知道 ${esc(S.me)} 是你；走散時老師可以直接打給你。只有帶隊老師看得到，活動結束後刪除。</span>
+  <label for="myName" style="margin-top:8px">名字</label><input id="myName" autocomplete="name" maxlength="20" placeholder="例如：王小明" value="${esc(nm)}">
+  <label for="myPhone">手機 <small>（可不填）</small></label><input id="myPhone" type="tel" inputmode="tel" autocomplete="tel" maxlength="20" placeholder="09xx-xxx-xxx" value="${esc(ph)}" style="margin-bottom:8px">
   <button data-act="savePhone">儲存</button></div>`;
 }
 async function checkIn(){
@@ -446,9 +448,10 @@ function render(){
   else if(S.tab==='plan'){h=plan();S.editing=true}
   else if(S.tab==='share'){h=share();S.editing=true}
   else {h=settings();S.editing=true}
-  const keep=$('#myPhone')?.value;
+  const keep=$('#myPhone')?.value,keepN=$('#myName')?.value;
   $('#app').innerHTML=h;
-  if(keep!=null&&$('#myPhone')){$('#myPhone').value=keep}
+  if(keep!=null&&$('#myPhone'))$('#myPhone').value=keep;
+  if(keepN!=null&&$('#myName'))$('#myName').value=keepN;
   const svg=$('#radar');if(svg){ro.disconnect();ro.observe(svg);radar()}
   if(S.tab==='share'&&S.mode==='teacher'&&window.QRCode)new QRCode($('#qr'),{text:base+'?t='+T,width:220,height:220});
 }
@@ -476,12 +479,12 @@ document.addEventListener('click',async e=>{
   else if(a==='copy'){try{await navigator.clipboard.writeText(b.dataset.v);toast('已複製')}catch(err){toast('無法自動複製，請長按連結文字複製')}}
   else if(a==='saveSet'){await R('public').update({name:$('#sName').value.trim().slice(0,40),phones:$('#sPh').value.trim().slice(0,300)});toast('已儲存')}
   else if(a==='saveNames'){S.names=$('#sNames').value.split('\n').map(s=>s.trim());ls.set('ft-names-'+T,S.names.join('\n'));toast('名單已存在這支手機')}
-  else if(a==='clearPos')ask('清除所有報到紀錄與位置？','全部學生的位置、電話、報到紀錄與走散警示都會刪除，無法復原。行程會保留。','清除',()=>ask('再確認一次','確定要刪除這次活動的全部位置資料嗎？','確定刪除',async()=>{await Promise.all(['pos','lost','checkins','phones'].map(p=>R(p).remove()));await R('public/cp').set(null);toast('位置資料已清除')}));
+  else if(a==='clearPos')ask('清除所有報到紀錄與位置？','全部學生的名字、位置、電話、報到紀錄與走散警示都會刪除，無法復原。行程會保留。','清除',()=>ask('再確認一次','確定要刪除這次活動的全部位置資料嗎？','確定刪除',async()=>{await Promise.all(['pos','lost','checkins','phones','names'].map(p=>R(p).remove()));await R('public/cp').set(null);toast('位置資料已清除')}));
   else if(a==='delTrip')ask('刪除整個活動？','行程、報到紀錄、位置全部刪除，學生和老師連結都會失效，無法復原。','刪除',()=>ask('再確認一次','真的要刪除「'+(S.pub.name||'這個活動')+'」嗎？','確定刪除',async()=>{await db.ref('trips/'+T).remove();ls.del('ft-k-'+T);ls.del('ft-names-'+T);location.href=base}));
-  else if(a==='pick'){S.me=$('#pickCode').value;ls.set('ft-me-'+T,S.me);const ph=ls.get('ft-ph-'+T);if(ph)R('phones/'+S.me).set(ph).catch(()=>{});S.cpSub='__';listenStudentCp();render()}
-  else if(a==='unpick'){if(S.cpSub&&S.me)R(`checkins/${S.cpSub}/${S.me}`).off();if(S.me&&ls.get('ft-ph-'+T))R('phones/'+S.me).remove().catch(()=>{});S.me='';ls.del('ft-me-'+T);render()}
+  else if(a==='pick'){S.me=$('#pickCode').value;ls.set('ft-me-'+T,S.me);const ph=ls.get('ft-ph-'+T),nm=ls.get('ft-nm-'+T);if(ph)R('phones/'+S.me).set(ph).catch(()=>{});if(nm)R('names/'+S.me).set(nm).catch(()=>{});S.cpSub='__';listenStudentCp();render()}
+  else if(a==='unpick'){if(S.cpSub&&S.me)R(`checkins/${S.cpSub}/${S.me}`).off();if(S.me){if(ls.get('ft-ph-'+T))R('phones/'+S.me).remove().catch(()=>{});if(ls.get('ft-nm-'+T))R('names/'+S.me).remove().catch(()=>{})}S.me='';ls.del('ft-me-'+T);render()}
   else if(a==='here')checkIn();
-  else if(a==='savePhone'){const v=($('#myPhone').value||'').replace(/[^0-9+\- ]/g,'').trim().slice(0,20);if(v.replace(/\D/g,'').length<8)return toast('請輸入完整的手機號碼');try{await R('phones/'+S.me).set(v);ls.set('ft-ph-'+T,v);S.editPhone=false;render();toast('已存，只有帶隊老師看得到')}catch(err){toast('儲存失敗：'+err.message)}}
+  else if(a==='savePhone'){const nm=($('#myName').value||'').trim().slice(0,20),ph=($('#myPhone').value||'').replace(/[^0-9+\- ]/g,'').trim().slice(0,20);if(!nm)return toast('請填名字');if(ph&&ph.replace(/\D/g,'').length<8)return toast('手機號碼好像不完整');try{await R('names/'+S.me).set(nm);if(ph)await R('phones/'+S.me).set(ph);else await R('phones/'+S.me).remove();ls.set('ft-nm-'+T,nm);ph?ls.set('ft-ph-'+T,ph):ls.del('ft-ph-'+T);S.editPhone=false;render();toast('已存，只有帶隊老師看得到')}catch(err){toast('儲存失敗：'+err.message)}}
   else if(a==='editPhone'){S.editPhone=true;render();$('#myPhone')?.focus()}
   else if(a==='lost')ask('要通知老師你走散了嗎？','會把你現在的位置傳給老師。請留在原地、打給老師。','通知老師',sendLost);
   else if(a==='unlost'){await R('lost/'+S.me).remove();S.sentLost=false;render()}
