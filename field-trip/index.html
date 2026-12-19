@@ -130,6 +130,14 @@ h3{font-size:20px;margin:0 0 12px;font-weight:900}
 .dlg .go{background:var(--red);border-color:var(--red);color:#fff}
 .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-weight:700;opacity:0;transition:opacity .3s;pointer-events:none;z-index:10;max-width:90vw}
 .toast.on{opacity:1}
+.guide h4{font-size:17px;margin:22px 0 6px}
+.guide ol,.guide ul{padding-left:22px;margin:0}
+.guide li{margin:6px 0}
+.guide p{margin:6px 0}
+.helpbar{display:flex;justify-content:flex-end;padding-top:10px}
+.helpbar button{min-height:36px;border-width:1px;font-size:14px}
+details.gd{background:var(--card);border-radius:14px;padding:12px 16px;margin:10px 0}
+details.gd summary{font-weight:700;cursor:pointer;min-height:32px}
 #map{height:calc(100vh - 140px);min-height:420px;border-radius:14px;margin:12px 0}
 .maptop{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding-top:12px}
 .maptop p{margin:0}
@@ -183,6 +191,70 @@ const buzz=p=>{try{navigator.vibrate&&navigator.vibrate(p)}catch(e){}};
 let actx=null;
 function beep(){try{actx=actx||new AudioContext();const o=actx.createOscillator(),g=actx.createGain();o.frequency.value=880;g.gain.value=.15;o.connect(g);g.connect(actx.destination);o.start();o.stop(actx.currentTime+.35)}catch(e){}}
 
+const HELP_T=`<div class="guide">
+<h3>老師使用說明</h3>
+<p>學生在手機上按「我到了」，看板即時顯示幾個人到了、還差誰，以及沒到的人最後在哪裡、電話幾號。幾位帶隊老師看到的是同一個看板。</p>
+<h4>出發前（一位老師做，約 5 分鐘）</h4>
+<ol>
+<li>開首頁，填活動名稱、學生人數、每組幾人，按「建立活動」。帶隊老師聯絡方式可一起填，學生看得到。</li>
+<li>到「行程」一站一行填時間、地點、提醒，按「儲存行程」。之後隨時可改，學生手機會立刻更新。</li>
+<li>到「連結」：<b>學生連結</b>貼到 FB 群組或讓學生掃 QR code；<b>老師連結</b>只私訊給其他帶隊老師，拿到的人看得到全部學生位置，不可以貼到群組。</li>
+<li>請學生依老師給的代號（A01、A02…）選自己，再填名字和手機。</li>
+<li>提醒學生：從 FB 點開時，按右上角「⋯」選「用瀏覽器開啟」。</li>
+</ol>
+<h4>每到一站</h4>
+<ol>
+<li>任何一位老師在「看板」按<b>發起報到</b>。站在集合點按最好，系統用老師當下的位置當集合點，才算得出每個學生離多遠。</li>
+<li>學生按黃色大按鈕<b>我到了</b>。</li>
+<li>看板顯示到齊人數。黑底＝已報到，虛線＝還沒報到，紅色閃動＝走散求助。右邊列出缺誰、最後位置與「打給他」。</li>
+<li>全員到齊看板轉綠，按<b>前往下一站</b>。</li>
+</ol>
+<p>學生手機沒電或沒帶、但老師確認他在場：在看板點他的代號，選「手動報到」。點錯再點一次可取消。</p>
+<h4>有人走散或脫隊</h4>
+<ul>
+<li>學生按「我走散了」：老師手機震動、響一聲，看板上方出現紅色警示，寫著離集合點多遠、哪個方向。按「打給他」撥號、按「地圖」導航，找到後按「已找到」。</li>
+<li>「地圖」分頁：用實際地圖標出每個人最後回報的位置，點圓點可看時間、導航、撥號。</li>
+<li>學生自由活動或先離隊：請他打開「自動回報」，畫面開著時每 2 分鐘回報一次。網頁鎖螢幕就停，長時間離隊建議另外用 Google 地圖「位置分享」給老師。</li>
+</ul>
+<h4>活動結束</h4>
+<ul>
+<li>回學校後到「設定」：<b>清除所有報到紀錄與位置</b>（刪名字、電話、位置、報到，保留行程），或<b>刪除整個活動</b>。都要確認兩次，無法復原。</li>
+<li>老師頁每次打開會自動刪掉 18 小時以前的位置，但名字和電話不會自動刪，請記得手動清除。</li>
+</ul>
+<h4>注意事項</h4>
+<ul>
+<li>關掉頁面再開，資料都還在。只開首頁時，從「我最近的活動」回去。</li>
+<li>看板沒有距離：發起報到時老師手機沒抓到位置。確認已允許定位，再按「重新發起報到」。</li>
+<li>網路不穩時上方會顯示「離線中」，按過的報到會在恢復連線後自動補送。</li>
+<li>想看學生畫面：「連結」分頁有「在這支手機預覽學生畫面」。</li>
+</ul>
+</div>`;
+const HELP_S=`<div class="guide">
+<h3>學生使用說明</h3>
+<p>每到一站用手機報到，老師就不用停下來數人。</p>
+<h4>出發前</h4>
+<ol>
+<li>點老師給的連結。如果是在 FB 裡打開的，按右上角「⋯」選「用瀏覽器開啟」，定位比較準，也會記住你。</li>
+<li>選老師給你的代號（A01、A02…），不要選到別人的。</li>
+<li>填名字和手機。只有帶隊老師看得到，同學看不到。</li>
+<li>手機問「是否允許取得位置」時，請按<b>允許</b>。</li>
+</ol>
+<h4>每到一站</h4>
+<p>老師說「報到」後，按黃色大按鈕<b>我到了</b>，看到綠色「已報到 ✓」就完成了。頁面上隨時看得到下一站在哪裡、幾點集合。</p>
+<h4>跟大家走散了</h4>
+<ol>
+<li>先留在原地，不要亂走。</li>
+<li>按紅色的<b>我走散了</b>，老師會馬上收到你的位置。</li>
+<li>打電話給老師（頁面上「帶隊老師」那一格）。</li>
+</ol>
+<h4>自由活動或先離隊</h4>
+<p>打開<b>自動回報</b>，每 2 分鐘會把位置傳給老師。畫面要開著，鎖螢幕就不會回報。也可以隨時按<b>回報我的位置</b>。</p>
+<h4>小提醒</h4>
+<ul>
+<li>關掉頁面再打開，資料都還在，不用重填。</li>
+<li>你的位置只在按按鈕或開著自動回報時才傳，活動結束後全部刪除。</li>
+</ul>
+</div>`;
 /* ================= Firebase ================= */
 firebase.initializeApp({
   apiKey:"AIzaSyDCdAXS2_lC9thWDzxY8TPskoFCL-0zwtU",
@@ -233,6 +305,7 @@ function landing(){
   <p>建好活動後會拿到兩個連結：老師連結（給帶隊老師）和學生連結（掃 QR code）。學生不需要帳號：選代號、自己填名字和手機，這些只有帶隊老師看得到。</p></div></section>
   ${(()=>{const r=recent.all();if(!r.length)return '';const d=t=>{const x=new Date(t);return (x.getMonth()+1)+'/'+x.getDate()+' '+hm(t)};
     return `<div class="wrap form" style="padding-bottom:0"><h3>我最近的活動</h3><ul class="stops">${r.map(x=>`<li><span class="t small">${x.role==='teacher'||ls.get('ft-k-'+x.t)?'老師':'學生'}</span><span class="p"><a href="${esc(base+'?t='+x.t)}" style="color:inherit">${esc(x.name||x.t)}</a></span><a href="${esc(base+'?t='+x.t)}"><button tabindex="-1">回到這個活動</button></a><span class="n">上次打開 ${d(x.at)}</span></li>`).join('')}</ul><p class="small mute">只記在這支手機。活動刪除後會自動從清單消失。</p></div>`})()}
+  <div class="wrap form" style="padding-bottom:0"><details class="gd"><summary>老師使用說明</summary>${HELP_T}</details><details class="gd"><summary>學生使用說明</summary>${HELP_S}</details></div>
   <div class="wrap form"><form id="newTrip"><h3>建立新活動</h3>
     <label for="fName">活動名稱</label><input id="fName" required maxlength="40" placeholder="例如：全國科展 12/19">
     <label for="fN">學生人數</label><input id="fN" type="number" inputmode="numeric" min="1" max="99" value="20" required>
@@ -255,7 +328,7 @@ function landing(){
 
 /* ================= 老師端 ================= */
 function listenTeacher(){
-  if(['map','plan','share','set'].includes(H0))S.tab=H0;
+  if(['map','plan','share','set','help'].includes(H0))S.tab=H0;
   R('public').on('value',s=>{
     S.pub=s.val();
     if(!S.pub)return fail('這個活動已經刪除。');
@@ -293,7 +366,7 @@ async function startCheck(){
 async function goStop(i){const max=(S.pub.stops||[]).length-1;const old=S.pub.cp?.id;await R('public').update({stop:Math.max(0,Math.min(max,i)),cp:null});if(old)R('checkins/'+old).remove()}
 
 function tabs(){
-  const t=S.mode==='teacher'?[['board','看板'],['map','地圖'],['plan','行程'],['share','連結'],['set','設定']]:[];
+  const t=S.mode==='teacher'?[['board','看板'],['map','地圖'],['plan','行程'],['share','連結'],['set','設定'],['help','說明']]:[];
   $('#tabs').innerHTML=t.map(([k,v])=>`<button data-act="tab" data-v="${k}" aria-pressed="${S.tab===k}">${v}</button>`).join('');
 }
 
@@ -439,15 +512,17 @@ function listenStudent(){
 }
 function student(){
   const P=S.pub,C=codes();
+  if(S.sHelp)return `<div class="st"><div class="helpbar"><button data-act="shelp">回到報到畫面</button></div>${HELP_S}<div class="btns"><button class="main" data-act="shelp">回到報到畫面</button></div></div>`;
+  const hb='<div class="helpbar"><button data-act="shelp">使用說明</button></div>';
   const inApp=/FBAN|FBAV|FB_IAB|Instagram|Line\//i.test(navigator.userAgent)?'<p class="small" style="background:var(--card);padding:10px 12px;border-radius:10px;margin-top:14px">你是從 FB 或 LINE 打開的。建議點右上角「⋯」選「用瀏覽器開啟」，定位比較準，也會記住你的代號。</p>':'';
-  if(!S.me)return `<div class="st">${inApp}<h3 style="margin-top:30px">你是幾號？</h3><p class="empty">老師會告訴你你的代號。選一次就好，之後會記住。</p>
+  if(!S.me)return `<div class="st">${hb}${inApp}<h3 style="margin-top:30px">你是幾號？</h3><p class="empty">老師會告訴你你的代號。選一次就好，之後會記住。</p>
     <label for="pickCode">我的代號</label><select id="pickCode" style="min-height:54px;font-size:20px">${C.map(c=>`<option>${c}</option>`).join('')}</select>
     <div class="btns"><button class="big" style="min-height:70px;font-size:24px" data-act="pick">確定</button></div></div>`;
   const stops=P.stops||[],stop=stops[P.stop]||{t:'',p:'等老師公布行程',n:''},nxt=stops[(P.stop||0)+1];
   const cp=P.cp,ok=cp&&S.checks[S.me],showNext=cp&&ok&&nxt;
   const card=showNext?nxt:stop;
   return `<div class="st">
-    ${inApp}<div class="me"><b class="num">${esc(S.me)}</b><button data-act="unpick">不是我</button></div>
+    ${hb}${inApp}<div class="me"><b class="num">${esc(S.me)}</b><button data-act="unpick">不是我</button></div>
     ${cp&&!ok?`<p class="prompt">老師在「${esc(stop.p)}」發起報到</p><button class="big" data-act="here" ${S.busy?'disabled':''}>${S.busy?'定位中…':'我到了'}</button>`:
       ok?`<div class="okbox"><b>已報到 ✓</b>${hm(S.checks[S.me])} · ${esc(stop.p)}</div>`:''}
     ${S.sentLost?`<div class="lostbox"><b>已通知老師</b><br>請留在原地，打電話給老師。<br><button data-act="unlost">我找到大家了</button></div>`:''}
@@ -509,6 +584,7 @@ function render(){
   else if(S.tab==='board')h=board();
   else if(S.tab==='plan'){h=plan();S.editing=true}
   else if(S.tab==='share'){h=share();S.editing=true}
+  else if(S.tab==='help'){h=`<div class="wrap form">${HELP_T}<hr style="margin:32px 0;border:0;border-top:1px solid var(--line)">${HELP_S}</div>`;S.editing=true}
   else {h=settings();S.editing=true}
   const keep=$('#myPhone')?.value,keepN=$('#myName')?.value;
   $('#app').innerHTML=h;
@@ -547,6 +623,7 @@ document.addEventListener('click',async e=>{
   else if(a==='unpick'){setAuto(false);if(S.cpSub&&S.me)R(`checkins/${S.cpSub}/${S.me}`).off();if(S.me){if(ls.get('ft-ph-'+T))R('phones/'+S.me).remove().catch(()=>{});if(ls.get('ft-nm-'+T))R('names/'+S.me).remove().catch(()=>{})}S.me='';ls.del('ft-me-'+T);render()}
   else if(a==='here')checkIn();
   else if(a==='report')report(false);
+  else if(a==='shelp'){S.sHelp=!S.sHelp;render();scrollTo(0,0)}
   else if(a==='auto'){setAuto(b.checked);toast(b.checked?'已開啟自動回報，畫面請保持開著':'已關閉自動回報')}
   else if(a==='fit')fitAll();
   else if(a==='savePhone'){const nm=($('#myName').value||'').trim().slice(0,20),ph=($('#myPhone').value||'').replace(/[^0-9+\- ]/g,'').trim().slice(0,20);if(!nm)return toast('請填名字');if(ph&&ph.replace(/\D/g,'').length<8)return toast('手機號碼好像不完整');try{await R('names/'+S.me).set(nm);if(ph)await R('phones/'+S.me).set(ph);else await R('phones/'+S.me).remove();ls.set('ft-nm-'+T,nm);ph?ls.set('ft-ph-'+T,ph):ls.del('ft-ph-'+T);S.editPhone=false;render();toast('已存，只有帶隊老師看得到')}catch(err){toast('儲存失敗：'+err.message)}}
