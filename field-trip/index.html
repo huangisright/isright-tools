@@ -142,6 +142,10 @@ h3{font-size:20px;margin:0 0 12px;font-weight:900}
 .task small{font-weight:700;color:var(--mute)}
 .task h2{margin:2px 0 10px;font-size:24px;line-height:1.2}
 .task ul{margin:6px 0;padding-left:18px}
+.prac{list-style:none;padding:0;margin:6px 0}
+.prac li{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-bottom:1px solid var(--line)}
+.prac li i{font-style:normal;width:28px;height:28px;flex:none;border-radius:50%;border:2px solid var(--mute);display:flex;align-items:center;justify-content:center;font-weight:900;color:var(--mute)}
+.prac li.ok i{border-color:var(--ok);background:var(--ok);color:#fff}
 .ansrow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
 .rank{list-style:none;margin:6px 0 0;padding:0}
 .rank li{display:grid;grid-template-columns:32px auto minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px 10px;border-radius:10px;margin:4px 0;background:var(--card)}
@@ -226,6 +230,7 @@ const HELP_T=`<div class="guide">
 <li>到「行程」一站一行填時間、地點、提醒，按「儲存行程」。之後隨時可改，學生手機會立刻更新。</li>
 <li>到「連結」：<b>學生連結</b>貼到 FB 群組或讓學生掃 QR code；<b>老師連結</b>只私訊給其他帶隊老師，拿到的人看得到全部學生位置，不可以貼到群組。</li>
 <li>請學生依老師給的代號（A01、A02…）選自己，再填名字和手機。</li>
+<li>新建的活動先是<b>練習模式</b>：學生要完成三個新手任務（填名字、測試定位、練習報到）。老師按「發起練習報到」讓學生試按，看板會顯示幾個人準備好、誰還差哪一步。大家都會了，按<b>開始正式出隊</b>（練習的報到和軌跡會清掉，不算集章和徽章）。</li>
 <li>提醒學生：從 FB 點開時，按右上角「⋯」選「用瀏覽器開啟」。</li>
 </ol>
 <h4>每到一站</h4>
@@ -274,6 +279,8 @@ const HELP_S=`<div class="guide">
 <li>填名字和手機。只有帶隊老師看得到，同學看不到。</li>
 <li>手機問「是否允許取得位置」時，請按<b>允許</b>。</li>
 </ol>
+<h4>出發前：新手任務</h4>
+<p>一開始是練習模式，頁面最上面有三個小任務：填名字、按「測試定位」、等老師發起練習報到後按「我到了」。三個都打勾就會拿到「❀ 新手上路」，等老師宣布正式出隊。</p>
 <h4>每到一站</h4>
 <p>老師說「報到」後，按黃色大按鈕<b>我到了</b>，看到綠色「已報到 ✓」就完成了。頁面上隨時看得到下一站在哪裡、幾點集合。</p>
 <h4>跟大家走散了</h4>
@@ -357,7 +364,7 @@ function landing(){
     try{
       await db.ref('secret/'+id).set(key);
       await db.ref(`trips/${id}/teachers/${uid}`).set(key);
-      await db.ref(`trips/${id}/public`).set({name:$('#fName').value.trim().slice(0,40),n:Math.min(99,Math.max(1,+$('#fN').value||20)),g:Math.min(12,Math.max(1,+$('#fG').value||4)),phones:$('#fPh').value.trim().slice(0,300),stops:[],stop:0,cp:null,created:TS});
+      await db.ref(`trips/${id}/public`).set({name:$('#fName').value.trim().slice(0,40),n:Math.min(99,Math.max(1,+$('#fN').value||20)),g:Math.min(12,Math.max(1,+$('#fG').value||4)),phones:$('#fPh').value.trim().slice(0,300),stops:[],stop:0,cp:null,mode:'practice',created:TS});
       ls.set('ft-k-'+id,key);
       location.href=base+'?t='+id+'&k='+key+'#share';
     }catch(err){$('#mk').disabled=false;toast('建立失敗：'+err.message)}
@@ -393,13 +400,14 @@ function listenTeacher(){
   R('tracks').once('value').then(s=>{const v=s.val()||{},old=now()-18*3600e3;Object.entries(v).forEach(([c,l])=>Object.entries(l||{}).forEach(([k,p])=>{if(p.t<old)R(`tracks/${c}/${k}`).remove()}))});
 }
 
-async function startCheck(){
+async function startCheck(practice){
   if(S.busy)return;S.busy=true;toast('取得集合點位置…');
   const p=await getPos();
   const old=S.pub.cp?.id;
   const id=rand(8);
-  await R('public').update({cp:{id,t:TS,...(p?{lat:p.lat,lng:p.lng}:{})},['cps/'+id]:{stop:S.pub.stop||0,t:TS,...(p?{lat:p.lat,lng:p.lng}:{})}});
-  S.busy=false;toast(p?'已發起報到':'已發起報到（沒抓到你的位置，距離無法計算）');
+  const pr=practice?{practice:true}:{};
+  await R('public').update({cp:{id,t:TS,...pr,...(p?{lat:p.lat,lng:p.lng}:{})},['cps/'+id]:{stop:S.pub.stop||0,t:TS,...pr,...(p?{lat:p.lat,lng:p.lng}:{})}});
+  S.busy=false;toast((practice?'已發起練習報到':'已發起報到')+(p?'':'（沒抓到你的位置，距離無法計算）'));
 }
 async function goStop(i){const max=(S.pub.stops||[]).length-1;const old=S.pub.cp?.id;await R('public').update({stop:Math.max(0,Math.min(max,i)),cp:null})}
 
@@ -409,6 +417,7 @@ function tabs(){
 }
 
 function board(){
+  if(S.pub.mode==='practice')return practiceBoard();
   const P=S.pub,stops=P.stops||[],stop=stops[P.stop]||{t:'',p:'（還沒有行程）',n:'先到「行程」加上第一站'};
   const C=codes(),cp=P.cp,nOk=C.filter(c=>S.checks[c]).length,done=cp&&nOk===C.length;
   const lost=Object.keys(S.lost).filter(c=>C.includes(c));
@@ -450,9 +459,45 @@ function allPos(){
   return `<ul class="miss-list">${C.map(c=>{const p=S.pos[c];return `<li><span class="c num${S.lost[c]?' r':''}">${c}${nameOf(c)?`<small>${esc(nameOf(c))}</small>`:''}</span><span>${S.lost[c]?'<b style="color:var(--red)">走散求助</b>':'最後位置'}</span><small><span class="ago" data-t="${p.t}">${ago(p.t)}</span> · <a href="${mapUrl(p)}" target="_blank" rel="noopener">地圖</a>${tel(c)}</small></li>`}).join('')}</ul>`;
 }
 const fmtS=x=>x<60?Math.round(x)+' 秒':Math.floor(x/60)+' 分 '+pad(Math.round(x%60))+' 秒';
+const pracIds=()=>Object.entries(S.pub.cps||{}).filter(([,x])=>x&&x.practice).map(([id])=>id);
+function readyOf(c){const pr=pracIds().some(id=>(S.allChecks[id]||{})[c]);return {name:!!S.snames[c],loc:!!S.pos[c],prac:pr}}
+function practiceBoard(){
+  const P=S.pub,C=codes(),cp=P.cp,R_=Object.fromEntries(C.map(c=>[c,readyOf(c)]));
+  const isReady=c=>R_[c].name&&R_[c].loc&&R_[c].prac,nR=C.filter(isReady).length,all=nR===C.length;
+  const miss=C.filter(c=>!isReady(c));
+  const step=(ok,t)=>`<span class="${ok?'':'mute'}">${ok?'✓':'○'} ${t}</span>`;
+  return `<section class="band${all?' done':''}"><div class="wrap">
+    <div><small>練習模式 · 正式出隊前先熟悉</small><h2>新手任務</h2></div>
+    <div class="count num"><b>${nR}</b><span>/${C.length}</span></div>
+    <p class="note">${all?'全員完成新手任務，可以開始正式出隊了。':`已有 ${nR} 人完成三個任務：填名字、測試定位、練習報到。`}</p>
+    <div class="bar"><i style="width:${nR/C.length*100}%"></i></div>
+    <div class="acts">
+      <button class="${all?'':'main'}" data-act="startPrac">${cp&&cp.practice?'重新發起練習報到':'發起練習報到'}</button>
+      <button class="${all?'main':''}" data-act="goLive">大家都熟悉了，開始正式出隊</button>
+    </div>
+  </div></section>
+  <div class="wrap"><div class="grid">
+    <section><h3>各組準備狀況</h3>
+      <div class="groups">${groups().map((g,i)=>`<div class="g"><p><b>第 ${i+1} 組</b><span class="num">${g.filter(isReady).length}/${g.length}</span></p><div class="chips">${g.map(c=>`<span class="chip num ${isReady(c)?'ok':'miss'}">${c}${nameOf(c)?`<small>${esc(nameOf(c))}</small>`:''}</span>`).join('')}</div></div>`).join('')}</div>
+      <p class="legend">黑底＝三個任務都完成。</p>
+    </section>
+    <section><h3>還沒完成（${miss.length}）</h3>
+      ${miss.length?`<ul class="miss-list">${miss.map(c=>`<li><span class="c num">${c}${nameOf(c)?`<small>${esc(nameOf(c))}</small>`:''}</span><span>${step(R_[c].name,'填名字')}　${step(R_[c].loc,'測試定位')}　${step(R_[c].prac,'練習報到')}</span><small>${!R_[c].loc&&R_[c].name?'可能沒有允許定位，請他看頁面上的設定說明':'&nbsp;'}</small></li>`).join('')}</ul>`:'<p class="empty">全部完成。</p>'}
+    </section>
+  </div>
+  <section class="lb"><h3>三個新手任務</h3><ol class="small"><li><b>填名字</b>：學生點連結、選代號、填名字（手機可不填）。</li><li><b>測試定位</b>：學生按「測試定位」，手機問是否允許位置時按允許。</li><li><b>練習報到</b>：老師按「發起練習報到」，學生按黃色的「我到了」。</li></ol><p class="small mute">練習時的報到、位置與軌跡不算集章和徽章；按「開始正式出隊」後會清掉練習的報到與軌跡。</p></section>
+  <section style="margin:20px 0 40px"><h3>今日行程</h3>${stopList(true)}</section></div>`;
+}
+async function goLive(){
+  const up={mode:'live',cp:null,reset:TS};pracIds().forEach(id=>{up['cps/'+id]=null});
+  await Promise.all(pracIds().map(id=>R('checkins/'+id).remove()));
+  await R('tracks').remove();
+  await R('public').update(up);
+  toast('已切換為正式出隊');
+}
 function stopResults(){
   const P=S.pub,cps=P.cps||{},stops=P.stops||[],G=groups(),latest={};
-  Object.entries(cps).forEach(([id,c])=>{if(c&&c.t&&(!latest[c.stop]||c.t>latest[c.stop].t))latest[c.stop]={id,...c}});
+  Object.entries(cps).forEach(([id,c])=>{if(c&&c.t&&!c.practice&&(!latest[c.stop]||c.t>latest[c.stop].t))latest[c.stop]={id,...c}});
   return Object.values(latest).sort((a,b)=>a.stop-b.stop).map(cp=>{
     const ch=S.allChecks[cp.id]||{},st=stops[cp.stop];let dl=null;
     if(st&&/^\d\d:\d\d$/.test(st.t||'')){const d=new Date(cp.t),[h,m]=st.t.split(':').map(Number);d.setHours(h,m,59,999);dl=d.getTime()}
@@ -579,6 +624,9 @@ function settings(){
   <p class="small mute">學生通常會自己填名字；這裡是備用。一行一個名字，第 1 行是 A01，<b>只存在這支手機</b>，不會上傳，而且會蓋過學生自己填的。</p>
   <textarea id="sNames" rows="8">${esc(S.names.join('\n').replace(/\n+$/,''))}</textarea>
   <div class="btns"><button data-act="saveNames">存在這支手機</button></div>
+  <h3 style="margin-top:32px">練習模式</h3>
+  <p class="small mute">目前是${S.pub.mode==='practice'?'練習模式':'正式出隊'}。有新學生加入時，可以先回到練習模式讓他熟悉。</p>
+  <div class="btns">${S.pub.mode==='practice'?'<button data-act="goLive">開始正式出隊</button>':'<button data-act="backPrac">回到練習模式</button>'}</div>
   <h3 style="margin-top:32px">結束與清除</h3>
   <p class="small mute">學生自己填的名字、電話和位置一樣，只有老師看得到，清除時一起刪掉。</p>
   <p class="small mute">老師頁每次打開，會自動清掉 18 小時以前的位置。活動結束後請手動清除。</p>
@@ -617,15 +665,15 @@ function student(){
   const card=showNext?nxt:stop;
   return `<div class="st">
     ${hb}${inApp}<div class="me"><b class="num">${esc(S.me)}</b><button data-act="unpick">不是我</button></div>
-    ${cp&&!ok?`<p class="prompt">老師在「${esc(stop.p)}」發起報到</p><button class="big" data-act="here" ${S.busy?'disabled':''}>${S.busy?'定位中…':'我到了'}</button>`:
+    ${cp&&!ok?`<p class="prompt">${cp&&cp.practice?'老師發起了<b>練習報到</b>，按下面的按鈕試試看':`老師在「${esc(stop.p)}」發起報到`}</p><button class="big" data-act="here" ${S.busy?'disabled':''}>${S.busy?'定位中…':'我到了'}</button>`:
       ok?`<div class="okbox"><b>已報到 ✓</b>${hm(S.checks[S.me])} · ${esc(stop.p)}</div>`:''}
     ${S.sentLost?`<div class="lostbox"><b>已通知老師</b><br>請留在原地，打電話給老師。<br><button data-act="unlost">我找到大家了</button></div>`:''}
-    ${tasksStudent(myG)}
-    ${stampHtml}
+    ${P.mode==='practice'?pracCard():tasksStudent(myG)}
+    ${P.mode==='practice'?'':stampHtml}
     <div class="next"><small>${showNext?'接下來':'現在要去'}</small><h2>${esc(card.p)}</h2><p>${card.t?`<b class="num">${esc(card.t)}</b> 集合`:''}${card.n?' · '+esc(card.n):''}</p></div>
     ${phoneCard()}
     <div class="contact"><b>帶隊老師</b>${P.phones?esc(P.phones):'（老師還沒填聯絡方式）'}</div>
-    ${achHtml(myG,false)}
+    ${P.mode==='practice'?'':achHtml(myG,false)}
     <h3>今日行程</h3>${stopList(false)}
     <h3 style="margin-top:22px">回報位置</h3>
     <div class="rep"><button data-act="report" ${S.busy?'disabled':''}>${S.busy?'定位中…':'回報我的位置'}</button><button class="lostbtn" style="margin:0;min-height:56px" data-act="lost">我走散了</button></div>
@@ -633,6 +681,15 @@ function student(){
     <p class="small mute">${S.lastRep?`上次回報：${hm(S.lastRep)}${S.lastAcc?`（誤差約 ${S.lastAcc} 公尺）`:''}`:'還沒回報過位置'}。自由活動或脫隊時，請打開自動回報，手機不要鎖螢幕。</p>
     <p class="small mute">位置只在你按按鈕或開著自動回報時才傳。名字、位置和電話只有帶隊老師看得到，活動結束後會刪除。</p>
   </div>`;
+}
+function pracCard(){
+  const nm=!!ls.get('ft-nm-'+T),loc=!!ls.get('ft-locok-'+T),pr=pracIds().some(id=>(S.allChecks[id]||{})[S.me]);
+  const n=[nm,loc,pr].filter(Boolean).length;
+  const row=(ok,t,extra)=>`<li class="${ok?'ok':''}"><i>${ok?'✓':'○'}</i><span><b>${t}</b>${extra?'<br>'+extra:''}</span></li>`;
+  return `<div class="task"><small>練習模式 · 新手任務 ${n}/3</small><h2>${n===3?'你準備好了！':'先完成三個小任務'}</h2>
+  <ol class="prac">${row(nm,'填名字','在下面「填寫你的名字和手機」填好按儲存。')}${row(loc,'測試定位',loc?'定位正常。':`<button data-act="testLoc" ${S.busy?'disabled':''} style="margin-top:6px">${S.busy?'定位中…':'測試定位'}</button>`)}${row(pr,'練習報到',pr?'會按了！正式出隊時也是這樣按。':'等老師按「發起練習報到」，上面會出現黃色的「我到了」。')}</ol>
+  ${S.locHelp&&!loc?`<p class="small" style="background:var(--card);padding:10px 12px;border-radius:10px">抓不到位置。iPhone：設定 → 隱私權與安全性 → 定位服務 → 打開，並把 Safari 網站設為「使用 App 期間」。Android：設定 → 位置 → 打開，並允許瀏覽器使用位置。從 FB 開的話，請先改用瀏覽器開啟。改好後再按一次「測試定位」。</p>`:''}
+  ${n===3?'<p>'+badge({g:'❀',t:'新手上路',d:'',n:1})+' 等老師宣布正式出隊。</p>':''}</div>`;
 }
 function phoneCard(){
   const nm=ls.get('ft-nm-'+T)||'',ph=ls.get('ft-ph-'+T)||'';
@@ -643,6 +700,7 @@ function phoneCard(){
   <button data-act="savePhone">儲存</button></div>`;
 }
 async function savePos(p){
+  ls.set('ft-locok-'+T,'1');
   await R('pos/'+S.me).set({t:TS,...p}).catch(()=>{});
   if(p.acc<=150){R('tracks/'+S.me).push({t:TS,lat:p.lat,lng:p.lng,acc:p.acc}).catch(()=>{});const tr=myTrack();tr.push([Date.now(),p.lat,p.lng]);ls.set('ft-trk-'+T,JSON.stringify(tr.slice(-600)))}
 }
@@ -802,7 +860,11 @@ document.addEventListener('click',async e=>{
   if(a==='dlgNo')return closeDlg();
   if(a==='dlgYes'){const f=onYes;closeDlg();return f&&f()}
   if(a==='tab'){S.editing=false;S.tab=b.dataset.v;history.replaceState(null,'',base+'?t='+T+(S.tab==='board'?'':'#'+S.tab));render();scrollTo(0,0)}
-  else if(a==='start')startCheck();
+  else if(a==='start')startCheck(false);
+  else if(a==='startPrac')startCheck(true);
+  else if(a==='goLive')ask('開始正式出隊？','練習時的報到紀錄和軌跡會清掉，接下來的報到才算集章和徽章。還沒完成新手任務的學生仍然可以正常報到。','開始',goLive);
+  else if(a==='backPrac')ask('回到練習模式？','新加入的學生可以先練習。已經有的正式報到紀錄會保留。','回到練習模式',()=>R('public').update({mode:'practice',cp:null}));
+  else if(a==='testLoc'){const ok=await report(false);if(!ok)S.locHelp=true;render()}
   else if(a==='next')goStop((S.pub.stop||0)+1);
   else if(a==='go')goStop(+b.dataset.i);
   else if(a==='chip'){
