@@ -229,7 +229,8 @@ const HELP_T=`<div class="guide">
 <li>開首頁，填活動名稱、學生人數、每組幾人，按「建立活動」。帶隊老師聯絡方式可一起填，學生看得到。</li>
 <li>到「行程」一站一行填時間、地點、提醒，按「儲存行程」。之後隨時可改，學生手機會立刻更新。</li>
 <li>到「連結」：<b>學生連結</b>貼到 FB 群組或讓學生掃 QR code；<b>老師連結</b>只私訊給其他帶隊老師，拿到的人看得到全部學生位置，不可以貼到群組。</li>
-<li>請學生依老師給的代號（A01、A02…）選自己，再填名字和手機。</li>
+<li>請學生點連結後選自己是<b>第幾組</b>，系統會自動給他該組還空著的位子（代號 A01–A04 是第 1 組，依此類推），再填名字和手機。某組滿了就選不進去。</li>
+<li>學生選錯組：他可以自己在頁面上按「選錯組了」重選；或老師在看板下方「學生換組」選他、選要去的組，按「換過去」，名字、電話、報到紀錄都會跟著過去，學生不用重填。</li>
 <li>新建的活動先是<b>練習模式</b>：學生要完成三個新手任務（填名字、測試定位、練習報到）。老師按「發起練習報到」讓學生試按，看板會顯示幾個人準備好、誰還差哪一步。大家都會了，按<b>開始正式出隊</b>（練習的報到和軌跡會清掉，不算集章和徽章）。</li>
 <li>提醒學生：從 FB 點開時，按右上角「⋯」選「用瀏覽器開啟」。</li>
 </ol>
@@ -275,7 +276,7 @@ const HELP_S=`<div class="guide">
 <h4>出發前</h4>
 <ol>
 <li>點老師給的連結。如果是在 FB 裡打開的，按右上角「⋯」選「用瀏覽器開啟」，定位比較準，也會記住你。</li>
-<li>選老師給你的代號（A01、A02…），不要選到別人的。</li>
+<li>選你是<b>第幾組</b>，系統會自動給你位子。選錯了就按頁面上的「選錯組了」重選，或請老師幫你換。</li>
 <li>填名字和手機。只有帶隊老師看得到，同學看不到。</li>
 <li>手機問「是否允許取得位置」時，請按<b>允許</b>。</li>
 </ol>
@@ -318,7 +319,7 @@ const base=location.origin+location.pathname;
 const H0=location.hash.slice(1);
 const R=p=>db.ref(`trips/${T}/${p}`);
 
-const S={mode:'',tab:'board',pub:null,estans:{},flashans:{},checks:{},allChecks:{},tracks:{},trails:true,pos:{},lost:{},phones:{},snames:{},me:'',names:[],busy:false,editing:false,cpSub:null,seenLost:{}};
+const S={seats:{},seatsOk:false,uid:'',mode:'',tab:'board',pub:null,estans:{},flashans:{},checks:{},allChecks:{},tracks:{},trails:true,pos:{},lost:{},phones:{},snames:{},me:'',names:[],busy:false,editing:false,cpSub:null,seenLost:{}};
 const n=()=>S.pub?.n||20, gsz=()=>S.pub?.g||4;
 const codes=()=>Array.from({length:n()},(_,i)=>'A'+pad(i+1));
 const groups=()=>{const c=codes(),g=[];for(let i=0;i<c.length;i+=gsz())g.push(c.slice(i,i+gsz()));return g};
@@ -327,6 +328,7 @@ const nameOf=c=>S.names[parseInt(c.slice(1),10)-1]||S.snames[c]||'';
 /* ================= 進入點 ================= */
 (async()=>{
   try{await firebase.auth().signInAnonymously()}catch(e){return fail('無法連線到伺服器，請確認網路後重新整理。')}
+  S.uid=firebase.auth().currentUser.uid;
   if(!T)return landing();
   if(q.get('view')==='recap'){S.mode='recap';R('public').on('value',s=>{S.pub=s.val();if(!S.pub)return fail('這個活動已經結束了。');render()});R('checkins').on('value',x=>{S.allChecks=x.val()||{};render()});return}
   if(K){
@@ -347,7 +349,7 @@ function fail(m){if(T&&/刪除|結束|無效/.test(m))recent.drop(T);$('#app').i
 function landing(){
   $('#tripName').textContent='建立活動';
   $('#app').innerHTML=`<section class="hero"><div class="wrap"><h2>帶學生出門，<br>一眼看出誰還沒到。</h2>
-  <p>建好活動後會拿到兩個連結：老師連結（給帶隊老師）和學生連結（掃 QR code）。學生不需要帳號：選代號、自己填名字和手機，這些只有帶隊老師看得到。</p></div></section>
+  <p>建好活動後會拿到兩個連結：老師連結（給帶隊老師）和學生連結（掃 QR code）。學生不需要帳號：選自己是第幾組、自己填名字和手機，這些只有帶隊老師看得到。</p></div></section>
   ${(()=>{const r=recent.all();if(!r.length)return '';const d=t=>{const x=new Date(t);return (x.getMonth()+1)+'/'+x.getDate()+' '+hm(t)};
     return `<div class="wrap form" style="padding-bottom:0"><h3>我最近的活動</h3><ul class="stops">${r.map(x=>`<li><span class="t small">${x.role==='teacher'||ls.get('ft-k-'+x.t)?'老師':'學生'}</span><span class="p"><a href="${esc(base+'?t='+x.t)}" style="color:inherit">${esc(x.name||x.t)}</a></span><a href="${esc(base+'?t='+x.t)}"><button tabindex="-1">回到這個活動</button></a><span class="n">上次打開 ${d(x.at)}</span></li>`).join('')}</ul><p class="small mute">只記在這支手機。活動刪除後會自動從清單消失。</p></div>`})()}
   <div class="wrap form" style="padding-bottom:0"><details class="gd"><summary>老師使用說明</summary>${HELP_T}</details><details class="gd"><summary>學生使用說明</summary>${HELP_S}</details></div>
@@ -382,6 +384,7 @@ function listenTeacher(){
     render();
   },e=>fail('讀取失敗：'+e.message));
   R('checkins').on('value',x=>{S.allChecks=x.val()||{};syncChecks();render()});
+  R('seats').on('value',x=>{S.seats=x.val()||{};S.seatsOk=true;render()});
   R('tracks').on('value',x=>{S.tracks=x.val()||{};pubStat();render()});
   R('pos').on('value',s=>{S.pos=s.val()||{};render()});
   R('phones').on('value',s=>{S.phones=s.val()||{};render()});
@@ -448,6 +451,7 @@ function board(){
       ${cp&&cp.lat!=null?'<svg id="radar" role="img" aria-label="學生相對集合點的位置"></svg>':cp?'<p class="small mute">發起報到時沒有取得你的位置，所以畫不出距離圖；每個人的「地圖」連結仍可用。</p>':''}
     </section>
   </div>
+  ${seatTools()}
   ${tasksBoard()}
   ${achHtml(-1,true)}
   <section style="margin:20px 0 40px"><h3>今日行程</h3>${stopList(true)}</section></div>`;
@@ -485,7 +489,8 @@ function practiceBoard(){
       ${miss.length?`<ul class="miss-list">${miss.map(c=>`<li><span class="c num">${c}${nameOf(c)?`<small>${esc(nameOf(c))}</small>`:''}</span><span>${step(R_[c].name,'填名字')}　${step(R_[c].loc,'測試定位')}　${step(R_[c].prac,'練習報到')}</span><small>${!R_[c].loc&&R_[c].name?'可能沒有允許定位，請他看頁面上的設定說明':'&nbsp;'}</small></li>`).join('')}</ul>`:'<p class="empty">全部完成。</p>'}
     </section>
   </div>
-  <section class="lb"><h3>三個新手任務</h3><ol class="small"><li><b>填名字</b>：學生點連結、選代號、填名字（手機可不填）。</li><li><b>測試定位</b>：學生按「測試定位」，手機問是否允許位置時按允許。</li><li><b>練習報到</b>：老師按「發起練習報到」，學生按黃色的「我到了」。</li></ol><p class="small mute">練習時的報到、位置與軌跡不算集章和徽章；按「開始正式出隊」後會清掉練習的報到與軌跡。</p></section>
+  <section class="lb"><h3>三個新手任務</h3><ol class="small"><li><b>填名字</b>：學生點連結、選組別、填名字（手機可不填）。</li><li><b>測試定位</b>：學生按「測試定位」，手機問是否允許位置時按允許。</li><li><b>練習報到</b>：老師按「發起練習報到」，學生按黃色的「我到了」。</li></ol><p class="small mute">練習時的報到、位置與軌跡不算集章和徽章；按「開始正式出隊」後會清掉練習的報到與軌跡。</p></section>
+  ${seatTools()}
   <section style="margin:20px 0 40px"><h3>今日行程</h3>${stopList(true)}</section></div>`;
 }
 async function goLive(){
@@ -646,16 +651,79 @@ function listenStudent(){
     render();
   },e=>fail('讀取失敗，請確認連結是否完整。'));
   R('checkins').on('value',x=>{S.allChecks=x.val()||{};syncChecks();render()});
+  R('seats').on('value',x=>{S.seats=x.val()||{};S.seatsOk=true;syncMe();render()});
+}
+/* 位子：seats/代號 = 學生手機的匿名 uid。學生選組，系統配給該組空位；老師可換組。 */
+const gOf=c=>Math.floor((parseInt(c.slice(1),10)-1)/gsz());
+const freeIn=g=>(groups()[g]||[]).filter(c=>!S.seats[c]);
+function setMe(c){
+  if(S.me&&S.me!==c&&S.auto){setAuto(false);S.me=c;setAuto(true)}else S.me=c;
+  c?ls.set('ft-me-'+T,c):ls.del('ft-me-'+T);
+}
+function syncMe(){
+  if(S.claiming)return;
+  const mine=codes().find(c=>S.seats[c]===S.uid)||'';
+  if(mine){
+    ls.set('ft-seated-'+T,'1');
+    if(mine!==S.me){const moved=!!S.me;setMe(mine);if(moved)toast('老師把你換到第 '+(gOf(mine)+1)+' 組');}
+    return;
+  }
+  if(!S.me)return;
+  if(!ls.get('ft-seated-'+T)&&!S.seats[S.me]&&codes().includes(S.me)){R('seats/'+S.me).set(S.uid).catch(()=>{setMe('');render()});return}
+  setAuto(false);setMe('');toast('你的位子已經被老師調整，請重新選組');
+}
+async function claimGroup(g){
+  if(S.busy)return;S.busy=true;S.claiming=true;render();
+  let got='';
+  for(const c of freeIn(g)){try{await R('seats/'+c).set(S.uid);got=c;break}catch(e){}}
+  S.busy=false;S.claiming=false;
+  if(!got){render();return toast('第 '+(g+1)+' 組已經滿了，請找老師');}
+  setMe(got);ls.set('ft-seated-'+T,'1');
+  const ph=ls.get('ft-ph-'+T),nm=ls.get('ft-nm-'+T);
+  if(ph)R('phones/'+got).set(ph).catch(()=>{});if(nm)R('names/'+got).set(nm).catch(()=>{});
+  if(ls.get('ft-locok-'+T))report(true);
+  render();toast('你是第 '+(g+1)+' 組');
+}
+async function leaveSeat(){
+  const c=S.me;if(!c)return;setAuto(false);setMe('');ls.del('ft-seated-'+T);render();
+  await Promise.all(['phones','names','pos','lost'].map(p=>R(p+'/'+c).remove().catch(()=>{})));
+  await R('seats/'+c).remove().catch(()=>{});
+}
+/* 老師：把一位學生移到另一組的空位，資料一起搬過去 */
+async function moveSeat(from,g){
+  const to=freeIn(g)[0];
+  if(!to)return toast('第 '+(g+1)+' 組已經滿了');
+  const get=async p=>(await R(p).once('value')).val();
+  const up={};
+  up['seats/'+to]=S.seats[from]||null;up['seats/'+from]=null;
+  for(const p of ['names','phones','pos','lost','tracks']){const v=await get(p+'/'+from);up[p+'/'+to]=v;up[p+'/'+from]=null}
+  Object.entries(S.allChecks).forEach(([cp,m])=>{if(m&&m[from]!=null){up[`checkins/${cp}/${to}`]=m[from];up[`checkins/${cp}/${from}`]=null}});
+  await R('').update(up);
+  toast(from+' 已換到第 '+(g+1)+' 組（'+to+'）');
+}
+async function freeSeat(c){
+  const up={['seats/'+c]:null};['names','phones','pos','lost','tracks'].forEach(p=>up[p+'/'+c]=null);
+  await R('').update(up);toast(c+' 的位子已空出來，請他重新選組');
+}
+function seatTools(){
+  const C=codes().filter(c=>S.seats[c]);
+  const nm=c=>c+(nameOf(c)?' '+esc(nameOf(c)):'')+'（第 '+(gOf(c)+1)+' 組）';
+  const G=groups().map((g,i)=>`<option value="${i}">第 ${i+1} 組（空 ${freeIn(i).length} 位）</option>`).join('');
+  return `<section class="lb" style="margin-top:20px"><h3>學生換組</h3>
+  <p class="small mute">學生選錯組時用。選學生、選要去的組，按「換過去」，他的名字、電話、位置和報到紀錄會跟著過去，學生手機會自動更新，不用重填。已選組 ${C.length}/${codes().length} 人。</p>
+  ${C.length?`<div class="rep" style="align-items:end"><div><label for="mvFrom">學生</label><select id="mvFrom" data-keep>${C.map(c=>`<option value="${c}">${nm(c)}</option>`).join('')}</select></div>
+  <div><label for="mvTo">換到</label><select id="mvTo" data-keep>${G}<option value="free">空出位子，讓他重新選組</option></select></div></div>
+  <div class="btns"><button data-act="mvSeat">換過去</button></div>`:'<p class="empty">還沒有學生選組。</p>'}</section>`;
 }
 function student(){
   const P=S.pub,C=codes();
   if(S.sTrail)return `<div class="st"><div class="helpbar"><button data-act="trail">回到報到畫面</button></div><h3>我的移動軌跡</h3><p class="small mute">每次回報（按我到了、回報位置、自動回報）都會記一個點，連成你今天的路線。這些點帶隊老師也看得到，活動結束後刪除。</p><div id="tmap" style="height:60vh;min-height:320px;border-radius:14px"></div><p>共 <b class="num">${pathKm(myTrack()).toFixed(1)}</b> 公里，${myTrack().length} 個點。</p></div>`;
   if(S.sHelp)return `<div class="st"><div class="helpbar"><button data-act="shelp">回到報到畫面</button></div>${HELP_S}<div class="btns"><button class="main" data-act="shelp">回到報到畫面</button></div></div>`;
   const hb='<div class="helpbar"><button data-act="srecap">今日回顧</button>&nbsp;<button data-act="shelp">使用說明</button></div>';
-  const inApp=/FBAN|FBAV|FB_IAB|Instagram|Line\//i.test(navigator.userAgent)?'<p class="small" style="background:var(--card);padding:10px 12px;border-radius:10px;margin-top:14px">你是從 FB 或 LINE 打開的。建議點右上角「⋯」選「用瀏覽器開啟」，定位比較準，也會記住你的代號。</p>':'';
-  if(!S.me)return `<div class="st">${hb}${inApp}<h3 style="margin-top:30px">你是幾號？</h3><p class="empty">老師會告訴你你的代號。選一次就好，之後會記住。</p>
-    <label for="pickCode">我的代號</label><select id="pickCode" style="min-height:54px;font-size:20px">${C.map(c=>`<option>${c}</option>`).join('')}</select>
-    <div class="btns"><button class="big" style="min-height:70px;font-size:24px" data-act="pick">確定</button></div></div>`;
+  const inApp=/FBAN|FBAV|FB_IAB|Instagram|Line\//i.test(navigator.userAgent)?'<p class="small" style="background:var(--card);padding:10px 12px;border-radius:10px;margin-top:14px">你是從 FB 或 LINE 打開的。建議點右上角「⋯」選「用瀏覽器開啟」，定位比較準，也會記住你的組別。</p>':'';
+  if(!S.me&&!S.seatsOk)return `<div class="st">${hb}<p class="empty" style="margin-top:30px">載入中…</p></div>`;
+  if(!S.me)return `<div class="st">${hb}${inApp}<h3 style="margin-top:30px">你是第幾組？</h3><p class="empty">選你的組別，系統會自動給你位子。選一次就好，之後會記住。</p>
+    <div class="btns" style="flex-direction:column;align-items:stretch">${groups().map((g,i)=>{const f=freeIn(i).length;return `<button class="big" style="min-height:64px;font-size:22px" data-act="pickG" data-g="${i}" ${f&&!S.busy?'':'disabled'}>第 ${i+1} 組${f?'':'（已滿，請找老師）'}</button>`}).join('')}</div></div>`;
   const stops=P.stops||[],stop=stops[P.stop]||{t:'',p:'等老師公布行程',n:''},nxt=stops[(P.stop||0)+1];
   const cp=P.cp,ok=cp&&S.checks[S.me],showNext=cp&&ok&&nxt;
   const myG=Math.floor((parseInt(S.me.slice(1),10)-1)/gsz());
@@ -664,7 +732,7 @@ function student(){
   const stampHtml=stops.length?`<div class="next"><small>我的集章 ${stamped.size}/${stops.length}${stamped.size===stops.length?' · 全部集滿！':''}</small><div class="stamps">${stops.map((s,i)=>`<span class="stamp${stamped.has(i)?' on':''}" title="${esc(s.p)}"><i>${stamped.has(i)?'✓':i+1}</i><small>${esc(s.p)}</small></span>`).join('')}</div><p style="margin-top:10px">我今天走了 <b class="num">${km.toFixed(1)}</b> 公里 · 第 ${myG+1} 組${[[stamped.size===stops.length&&stops.length>1,{g:'✿',t:'集章全滿',d:''}],[km>=1,{g:'①',t:'1 公里步行者',d:''}],[km>=3,{g:'③',t:'3 公里步行者',d:''}],[km>=5,{g:'⑤',t:'5 公里步行者',d:''}]].filter(x=>x[0]).map(x=>' '+badge({...x[1],n:1})).join('')}　<button data-act="trail" style="min-height:36px;border-width:1px;font-size:14px">看我的軌跡</button></p></div>`:'';
   const card=showNext?nxt:stop;
   return `<div class="st">
-    ${hb}${inApp}<div class="me"><b class="num">${esc(S.me)}</b><button data-act="unpick">不是我</button></div>
+    ${hb}${inApp}<div class="me"><b>第 ${myG+1} 組 <small class="num mute" style="font-size:16px">${esc(S.me)}</small></b><button data-act="unpick">選錯組了</button></div>
     ${cp&&!ok?`<p class="prompt">${cp&&cp.practice?'老師發起了<b>練習報到</b>，按下面的按鈕試試看':`老師在「${esc(stop.p)}」發起報到`}</p><button class="big" data-act="here" ${S.busy?'disabled':''}>${S.busy?'定位中…':'我到了'}</button>`:
       ok?`<div class="okbox"><b>已報到 ✓</b>${hm(S.checks[S.me])} · ${esc(stop.p)}</div>`:''}
     ${S.sentLost?`<div class="lostbox"><b>已通知老師</b><br>請留在原地，打電話給老師。<br><button data-act="unlost">我找到大家了</button></div>`:''}
@@ -880,10 +948,14 @@ document.addEventListener('click',async e=>{
   else if(a==='copy'){try{await navigator.clipboard.writeText(b.dataset.v);toast('已複製')}catch(err){toast('無法自動複製，請長按連結文字複製')}}
   else if(a==='saveSet'){await R('public').update({name:$('#sName').value.trim().slice(0,40),phones:$('#sPh').value.trim().slice(0,300)});toast('已儲存')}
   else if(a==='saveNames'){S.names=$('#sNames').value.split('\n').map(s=>s.trim());ls.set('ft-names-'+T,S.names.join('\n'));toast('名單已存在這支手機')}
-  else if(a==='clearPos')ask('清除所有報到紀錄與位置？','全部學生的名字、位置、軌跡、電話、報到紀錄、任務、徽章與走散警示都會刪除，無法復原。行程會保留。','清除',()=>ask('再確認一次','確定要刪除這次活動的全部位置資料嗎？','確定刪除',async()=>{await Promise.all(['pos','lost','checkins','phones','names','tracks','estans','flashans','public/cps','public/est','public/flash','public/gstat'].map(p=>R(p).remove()));await R('public').update({cp:null,reset:TS});toast('位置資料已清除')}));
+  else if(a==='clearPos')ask('清除所有報到紀錄與位置？','全部學生的組別位子、名字、位置、軌跡、電話、報到紀錄、任務、徽章與走散警示都會刪除，無法復原。行程會保留。','清除',()=>ask('再確認一次','確定要刪除這次活動的全部位置資料嗎？','確定刪除',async()=>{await Promise.all(['seats','pos','lost','checkins','phones','names','tracks','estans','flashans','public/cps','public/est','public/flash','public/gstat'].map(p=>R(p).remove()));await R('public').update({cp:null,reset:TS});toast('位置資料已清除')}));
   else if(a==='delTrip')ask('刪除整個活動？','行程、報到紀錄、位置全部刪除，學生和老師連結都會失效，無法復原。','刪除',()=>ask('再確認一次','真的要刪除「'+(S.pub.name||'這個活動')+'」嗎？','確定刪除',async()=>{await db.ref('trips/'+T).remove();recent.drop(T);ls.del('ft-k-'+T);ls.del('ft-names-'+T);location.href=base}));
-  else if(a==='pick'){S.me=$('#pickCode').value;ls.set('ft-me-'+T,S.me);const ph=ls.get('ft-ph-'+T),nm=ls.get('ft-nm-'+T);if(ph)R('phones/'+S.me).set(ph).catch(()=>{});if(nm)R('names/'+S.me).set(nm).catch(()=>{});render()}
-  else if(a==='unpick'){setAuto(false);if(S.me){if(ls.get('ft-ph-'+T))R('phones/'+S.me).remove().catch(()=>{});if(ls.get('ft-nm-'+T))R('names/'+S.me).remove().catch(()=>{})}S.me='';ls.del('ft-me-'+T);render()}
+  else if(a==='pickG'){const g=+b.dataset.g;ask('你是第 '+(g+1)+' 組？','確定後系統會給你第 '+(g+1)+' 組的空位。','對，我是第 '+(g+1)+' 組',()=>claimGroup(g))}
+  else if(a==='unpick')ask('選錯組了？','會回到選組畫面，你可以重新選。名字和手機會自動帶入。','重新選組',leaveSeat);
+  else if(a==='mvSeat'){const f=$('#mvFrom')?.value,t=$('#mvTo')?.value;if(!f)return;
+    if(t==='free')ask('空出 '+f+' 的位子？','他的名字、電話和位置會刪掉，學生手機會回到選組畫面重新選。','空出位子',()=>freeSeat(f));
+    else if(+t===gOf(f))toast(f+' 已經在第 '+(+t+1)+' 組');
+    else ask('把 '+f+(nameOf(f)?' '+nameOf(f):'')+' 換到第 '+(+t+1)+' 組？','名字、電話、位置和報到紀錄都會跟著過去，學生手機會自動更新。','換過去',()=>moveSeat(f,+t).catch(err=>toast('換組失敗：'+err.message)))}
   else if(a==='here')checkIn();
   else if(a==='report')report(false);
   else if(a==='srecap'){S.sRecap=!S.sRecap;S.sHelp=false;render();scrollTo(0,0)}
