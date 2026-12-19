@@ -500,7 +500,7 @@ function updateMap(){
     pts.push([p.lat,p.lng]);
   });
   if(S.trails){const pal=['#e0352a','#1f6feb','#1d7f45','#a742d6','#e07b00','#0aa0a0','#c2185b','#5d4037','#455a64','#7cb342'];
-    codes().forEach(c=>{const l=Object.values(S.tracks[c]||{}).sort((a,b)=>a.t-b.t).map(p=>[p.lat,p.lng]);if(l.length>1)L.polyline(l,{color:pal[Math.floor((parseInt(c.slice(1),10)-1)/gsz())%pal.length],weight:3,opacity:.75}).bindTooltip(c+' '+esc(nameOf(c))).addTo(LG)})}
+    codes().forEach(c=>{const l=Object.values(S.tracks[c]||{}).sort((a,b)=>a.t-b.t).map(p=>[p.lat,p.lng]);if(l.length)pts.push(...l);if(l.length>1)L.polyline(l,{color:pal[Math.floor((parseInt(c.slice(1),10)-1)/gsz())%pal.length],weight:3,opacity:.75}).bindTooltip(c+' '+esc(nameOf(c))).addTo(LG)})}
   if(!fitted&&pts.length){LM.fitBounds(pts,{padding:[40,40],maxZoom:17});fitted=true}
   setTimeout(()=>LM.invalidateSize(),50);
 }
