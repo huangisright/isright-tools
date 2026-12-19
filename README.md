@@ -9,6 +9,7 @@
 | `roll-call/` | 點名表產生器 | 純前端 |
 | `igp/` | IGP 產生器 | 純前端，資料只在瀏覽器處理 |
 | `escape-room/` | 數位密室逃脫（學生端／`teacher.html` 教師監看台） | 後端為 Google Apps Script，不在本 repo |
+| `field-trip/` | 出隊報到（帶隊點名＋行程＋位置回報） | 後端為 Firebase Realtime Database（專案 isright-field-trip）；學生只用代號，位置只有老師看得到 |
 | `grab-launcher/` | 搶登記發射台 | 純前端 |
 | `key-path/` | 鍵盤路徑勘查 | 純前端 |
 | `mashin-charger/` | 麻新 BC-1000 充電控制 | 12 V 鉛酸標準充電與即時監測，iPhone 使用 Bluefy |
