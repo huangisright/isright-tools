@@ -130,6 +130,13 @@ h3{font-size:20px;margin:0 0 12px;font-weight:900}
 .dlg .go{background:var(--red);border-color:var(--red);color:#fff}
 .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-weight:700;opacity:0;transition:opacity .3s;pointer-events:none;z-index:10;max-width:90vw}
 .toast.on{opacity:1}
+#map{height:calc(100vh - 140px);min-height:420px;border-radius:14px;margin:12px 0}
+.maptop{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding-top:12px}
+.maptop p{margin:0}
+.rep{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin-top:12px}
+.rep button{min-height:56px}
+.sw{display:flex;align-items:center;gap:10px;margin:12px 0 0;font-weight:700}
+.sw input{width:24px;height:24px}
 </style>
 </head>
 <body>
@@ -146,6 +153,8 @@ h3{font-size:20px;margin:0 0 12px;font-weight:900}
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script>
 {
 /* ================= 基本工具 ================= */
@@ -208,6 +217,7 @@ const nameOf=c=>S.names[parseInt(c.slice(1),10)-1]||S.snames[c]||'';
     listenTeacher();
   }else{
     S.mode='student';S.me=ls.get('ft-me-'+T)||'';
+    if(ls.get('ft-auto-'+T)&&S.me)setAuto(true);
     listenStudent();
   }
 })();
@@ -240,7 +250,7 @@ function landing(){
 
 /* ================= 老師端 ================= */
 function listenTeacher(){
-  if(['plan','share','set'].includes(H0))S.tab=H0;
+  if(['map','plan','share','set'].includes(H0))S.tab=H0;
   R('public').on('value',s=>{
     S.pub=s.val();
     if(!S.pub)return fail('這個活動已經刪除。');
@@ -277,7 +287,7 @@ async function startCheck(){
 async function goStop(i){const max=(S.pub.stops||[]).length-1;const old=S.pub.cp?.id;await R('public').update({stop:Math.max(0,Math.min(max,i)),cp:null});if(old)R('checkins/'+old).remove()}
 
 function tabs(){
-  const t=S.mode==='teacher'?[['board','看板'],['plan','行程'],['share','連結'],['set','設定']]:[];
+  const t=S.mode==='teacher'?[['board','看板'],['map','地圖'],['plan','行程'],['share','連結'],['set','設定']]:[];
   $('#tabs').innerHTML=t.map(([k,v])=>`<button data-act="tab" data-v="${k}" aria-pressed="${S.tab===k}">${v}</button>`).join('');
 }
 
@@ -308,11 +318,17 @@ function board(){
       <p class="legend">黑底＝已報到　虛線＝未報到　紅色＝走散求助。學生手機沒電時，點代號可幫他手動報到。</p>
     </section>
     <section><h3>${cp?`還沒報到（${missing.length}）`:'最後回報位置'}</h3>
-      ${cp?(missing.length?`<ul class="miss-list">${missing.map(c=>`<li><span class="c num${S.lost[c]?' r':''}">${c}${nameOf(c)?`<small>${esc(nameOf(c))}</small>`:''}</span><span>${S.lost[c]?'<b style="color:var(--red)">按了走散求助</b>':'未報到'}</span><small>${where(c)}${tel(c)}</small></li>`).join('')}</ul>`:'<p class="empty">全部到齊。</p>'):'<p class="empty">發起報到後，這裡會列出還沒到的人和他們最後回報的位置。</p>'}
+      ${cp?(missing.length?`<ul class="miss-list">${missing.map(c=>`<li><span class="c num${S.lost[c]?' r':''}">${c}${nameOf(c)?`<small>${esc(nameOf(c))}</small>`:''}</span><span>${S.lost[c]?'<b style="color:var(--red)">按了走散求助</b>':'未報到'}</span><small>${where(c)}${tel(c)}</small></li>`).join('')}</ul>`:'<p class="empty">全部到齊。</p>'):allPos()}
       ${cp&&cp.lat!=null?'<svg id="radar" role="img" aria-label="學生相對集合點的位置"></svg>':cp?'<p class="small mute">發起報到時沒有取得你的位置，所以畫不出距離圖；每個人的「地圖」連結仍可用。</p>':''}
     </section>
   </div>
   <section style="margin:20px 0 40px"><h3>今日行程</h3>${stopList(true)}</section></div>`;
+}
+function allPos(){
+  const C=codes().filter(c=>S.pos[c]).sort((a,b)=>S.pos[b].t-S.pos[a].t);
+  const tel=c=>S.phones[c]?` · <a class="tel" href="tel:${esc(S.phones[c].replace(/[^0-9+]/g,''))}">打給他</a>`:'';
+  if(!C.length)return '<p class="empty">還沒有人回報位置。發起報到，或請學生按「回報我的位置」。完整地圖在「地圖」分頁。</p>';
+  return `<ul class="miss-list">${C.map(c=>{const p=S.pos[c];return `<li><span class="c num${S.lost[c]?' r':''}">${c}${nameOf(c)?`<small>${esc(nameOf(c))}</small>`:''}</span><span>${S.lost[c]?'<b style="color:var(--red)">走散求助</b>':'最後位置'}</span><small><span class="ago" data-t="${p.t}">${ago(p.t)}</span> · <a href="${mapUrl(p)}" target="_blank" rel="noopener">地圖</a>${tel(c)}</small></li>`}).join('')}</ul>`;
 }
 function stopList(t){
   const P=S.pub,st=P.stops||[];
@@ -339,6 +355,28 @@ function radar(){
   svg.setAttribute('viewBox',`0 0 ${w} ${w}`);svg.innerHTML=h;
 }
 const ro=new ResizeObserver(radar);
+let LM=null,LG=null,fitted=false;
+function mapView(){
+  return `<div class="wrap"><div class="maptop"><p class="small mute">每個人最後回報的位置。紅＝走散求助，虛線圈＝這次還沒報到，灰＝已報到。點圓點看時間和電話。</p><button data-act="fit">全部看得到</button></div><div id="map"></div></div>`;
+}
+function updateMap(){
+  if(!window.L||!$('#map'))return;
+  if(!LM||!document.body.contains(LM.getContainer())){LM=L.map('map',{zoomControl:true});L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; OpenStreetMap'}).addTo(LM);LG=L.layerGroup().addTo(LM);fitted=false;LM.setView([24.43,118.32],13)}
+  LG.clearLayers();
+  const cp=S.pub.cp,pts=[];
+  if(cp&&cp.lat!=null){L.circleMarker([cp.lat,cp.lng],{radius:10,color:'#141414',weight:3,fillColor:'#ffd21f',fillOpacity:1}).bindTooltip('集合點',{permanent:true,direction:'bottom'}).addTo(LG);pts.push([cp.lat,cp.lng])}
+  codes().forEach(c=>{const p=S.pos[c];if(!p)return;
+    const lost=!!S.lost[c],ok=cp&&S.checks[c];
+    const st=lost?{color:'#e0352a',fillColor:'#e0352a',fillOpacity:.9,radius:11,weight:2}:ok?{color:'#777',fillColor:'#777',fillOpacity:.6,radius:6,weight:1}:{color:'#141414',fillColor:'#fff',fillOpacity:1,radius:9,weight:2,dashArray:'3 2'};
+    const ph=S.phones[c];
+    const html=`<b>${c} ${esc(nameOf(c))}</b><br>${lost?'<b style="color:#e0352a">走散求助</b><br>':''}${ago(p.t)}回報${p.acc?`（誤差約 ${p.acc} 公尺）`:''}<br><a href="${mapUrl(p)}" target="_blank" rel="noopener">Google 地圖導航</a>${ph?`<br><a href="tel:${esc(ph.replace(/[^0-9+]/g,''))}">打給他 ${esc(ph)}</a>`:''}`;
+    L.circleMarker([p.lat,p.lng],st).bindPopup(html).bindTooltip(c+(nameOf(c)?' '+esc(nameOf(c)):''),{permanent:!ok||lost,direction:'right',offset:[8,0]}).addTo(LG);
+    pts.push([p.lat,p.lng]);
+  });
+  if(!fitted&&pts.length){LM.fitBounds(pts,{padding:[40,40],maxZoom:17});fitted=true}
+  setTimeout(()=>LM.invalidateSize(),50);
+}
+function fitAll(){fitted=false;updateMap()}
 
 function plan(){
   const st=(S.pub.stops||[]);
@@ -410,8 +448,11 @@ function student(){
     ${phoneCard()}
     <div class="contact"><b>帶隊老師</b>${P.phones?esc(P.phones):'（老師還沒填聯絡方式）'}</div>
     <h3>今日行程</h3>${stopList(false)}
-    <button class="lostbtn" data-act="lost">我走散了</button>
-    <p class="small mute">位置只在你按「我到了」或「我走散了」的那一刻傳一次。名字、位置和電話只有帶隊老師看得到，活動結束後會刪除。</p>
+    <h3 style="margin-top:22px">回報位置</h3>
+    <div class="rep"><button data-act="report" ${S.busy?'disabled':''}>${S.busy?'定位中…':'回報我的位置'}</button><button class="lostbtn" style="margin:0;min-height:56px" data-act="lost">我走散了</button></div>
+    <label class="sw"><input type="checkbox" id="auto" data-act="auto" ${S.auto?'checked':''}> 自動回報（畫面開著時每 2 分鐘一次）</label>
+    <p class="small mute">${S.lastRep?`上次回報：${hm(S.lastRep)}${S.lastAcc?`（誤差約 ${S.lastAcc} 公尺）`:''}`:'還沒回報過位置'}。自由活動或脫隊時，請打開自動回報，手機不要鎖螢幕。</p>
+    <p class="small mute">位置只在你按按鈕或開著自動回報時才傳。名字、位置和電話只有帶隊老師看得到，活動結束後會刪除。</p>
   </div>`;
 }
 function phoneCard(){
@@ -422,10 +463,23 @@ function phoneCard(){
   <label for="myPhone">手機 <small>（可不填）</small></label><input id="myPhone" type="tel" inputmode="tel" autocomplete="tel" maxlength="20" placeholder="09xx-xxx-xxx" value="${esc(ph)}" style="margin-bottom:8px">
   <button data-act="savePhone">儲存</button></div>`;
 }
+async function report(quiet){
+  if(S.busy)return false;if(!quiet){S.busy=true;render()}
+  const p=await getPos();
+  if(p){await R('pos/'+S.me).set({t:TS,...p}).catch(()=>{});S.lastRep=Date.now();S.lastAcc=p.acc}
+  if(!quiet){S.busy=false;render();toast(p?'已回報位置':'抓不到位置，請確認已允許定位')}else render();
+  return !!p;
+}
+let autoT=null;
+function setAuto(on){
+  S.auto=on;ls.set('ft-auto-'+T,on?'1':'');clearInterval(autoT);autoT=null;
+  if(on&&S.me){report(true);autoT=setInterval(()=>{if(document.visibilityState==='visible')report(true)},120000)}
+}
+document.addEventListener('visibilitychange',()=>{if(S.auto&&S.me&&document.visibilityState==='visible'&&now()-(S.lastRep||0)>60000)report(true)});
 async function checkIn(){
   if(S.busy)return;S.busy=true;render();
   const p=await getPos(),cp=S.pub.cp;
-  if(p)await R('pos/'+S.me).set({t:TS,...p}).catch(()=>{});
+  if(p){await R('pos/'+S.me).set({t:TS,...p}).catch(()=>{});S.lastRep=Date.now();S.lastAcc=p.acc}
   await R(`checkins/${cp.id}/${S.me}`).set(TS).catch(e=>toast('報到失敗：'+e.message));
   S.busy=false;render();toast(p?'已報到':'已報到（沒抓到位置）');
 }
@@ -441,6 +495,7 @@ function render(){
   if(!S.pub)return;
   $('#tripName').textContent=S.pub.name||'';
   tabs();
+  if(S.mode==='teacher'&&S.tab==='map'){if(!$('#map'))$('#app').innerHTML=mapView();updateMap();return}
   if(S.mode==='teacher'&&S.editing&&S.tab!=='board')return;
   let h='';
   if(S.mode==='student')h=student();
@@ -482,8 +537,11 @@ document.addEventListener('click',async e=>{
   else if(a==='clearPos')ask('清除所有報到紀錄與位置？','全部學生的名字、位置、電話、報到紀錄與走散警示都會刪除，無法復原。行程會保留。','清除',()=>ask('再確認一次','確定要刪除這次活動的全部位置資料嗎？','確定刪除',async()=>{await Promise.all(['pos','lost','checkins','phones','names'].map(p=>R(p).remove()));await R('public/cp').set(null);toast('位置資料已清除')}));
   else if(a==='delTrip')ask('刪除整個活動？','行程、報到紀錄、位置全部刪除，學生和老師連結都會失效，無法復原。','刪除',()=>ask('再確認一次','真的要刪除「'+(S.pub.name||'這個活動')+'」嗎？','確定刪除',async()=>{await db.ref('trips/'+T).remove();ls.del('ft-k-'+T);ls.del('ft-names-'+T);location.href=base}));
   else if(a==='pick'){S.me=$('#pickCode').value;ls.set('ft-me-'+T,S.me);const ph=ls.get('ft-ph-'+T),nm=ls.get('ft-nm-'+T);if(ph)R('phones/'+S.me).set(ph).catch(()=>{});if(nm)R('names/'+S.me).set(nm).catch(()=>{});S.cpSub='__';listenStudentCp();render()}
-  else if(a==='unpick'){if(S.cpSub&&S.me)R(`checkins/${S.cpSub}/${S.me}`).off();if(S.me){if(ls.get('ft-ph-'+T))R('phones/'+S.me).remove().catch(()=>{});if(ls.get('ft-nm-'+T))R('names/'+S.me).remove().catch(()=>{})}S.me='';ls.del('ft-me-'+T);render()}
+  else if(a==='unpick'){setAuto(false);if(S.cpSub&&S.me)R(`checkins/${S.cpSub}/${S.me}`).off();if(S.me){if(ls.get('ft-ph-'+T))R('phones/'+S.me).remove().catch(()=>{});if(ls.get('ft-nm-'+T))R('names/'+S.me).remove().catch(()=>{})}S.me='';ls.del('ft-me-'+T);render()}
   else if(a==='here')checkIn();
+  else if(a==='report')report(false);
+  else if(a==='auto'){setAuto(b.checked);toast(b.checked?'已開啟自動回報，畫面請保持開著':'已關閉自動回報')}
+  else if(a==='fit')fitAll();
   else if(a==='savePhone'){const nm=($('#myName').value||'').trim().slice(0,20),ph=($('#myPhone').value||'').replace(/[^0-9+\- ]/g,'').trim().slice(0,20);if(!nm)return toast('請填名字');if(ph&&ph.replace(/\D/g,'').length<8)return toast('手機號碼好像不完整');try{await R('names/'+S.me).set(nm);if(ph)await R('phones/'+S.me).set(ph);else await R('phones/'+S.me).remove();ls.set('ft-nm-'+T,nm);ph?ls.set('ft-ph-'+T,ph):ls.del('ft-ph-'+T);S.editPhone=false;render();toast('已存，只有帶隊老師看得到')}catch(err){toast('儲存失敗：'+err.message)}}
   else if(a==='editPhone'){S.editPhone=true;render();$('#myPhone')?.focus()}
   else if(a==='lost')ask('要通知老師你走散了嗎？','會把你現在的位置傳給老師。請留在原地、打給老師。','通知老師',sendLost);
