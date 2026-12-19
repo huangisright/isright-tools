@@ -130,6 +130,19 @@ h3{font-size:20px;margin:0 0 12px;font-weight:900}
 .dlg .go{background:var(--red);border-color:var(--red);color:#fff}
 .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-weight:700;opacity:0;transition:opacity .3s;pointer-events:none;z-index:10;max-width:90vw}
 .toast.on{opacity:1}
+.badge{display:inline-flex;align-items:center;gap:6px;border:2px solid var(--ink);border-radius:999px;padding:2px 10px 2px 3px;margin:3px 4px 3px 0;font-size:14px;background:var(--bg)}
+.badge i{font-style:normal;width:26px;height:26px;border-radius:50%;background:var(--y);color:var(--yk);display:flex;align-items:center;justify-content:center;font-weight:900}
+.gach{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,240px),1fr));gap:10px;margin-top:12px}
+.ga{background:var(--card);border-radius:12px;padding:10px 12px}
+.ga.mine{outline:3px solid var(--y)}
+.ga p{margin:0 0 6px;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.badges-all p{margin:6px 0;font-size:14px}
+.task{border:3px solid var(--y);border-radius:16px;padding:14px 16px;margin:16px 0;background:var(--bg)}
+.task.done{border:1px solid var(--line);background:var(--card)}
+.task small{font-weight:700;color:var(--mute)}
+.task h2{margin:2px 0 10px;font-size:24px;line-height:1.2}
+.task ul{margin:6px 0;padding-left:18px}
+.ansrow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
 .rank{list-style:none;margin:6px 0 0;padding:0}
 .rank li{display:grid;grid-template-columns:32px auto minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px 10px;border-radius:10px;margin:4px 0;background:var(--card)}
 .rank li.fin{background:light-dark(#eef7f1,#1b2a20)}
@@ -229,12 +242,14 @@ const HELP_T=`<div class="guide">
 <li>「地圖」分頁：用實際地圖標出每個人最後回報的位置，點圓點可看時間、導航、撥號。</li>
 <li>學生自由活動或先離隊：請他打開「自動回報」，畫面開著時每 2 分鐘回報一次。網頁鎖螢幕就停，長時間離隊建議另外用 Google 地圖「位置分享」給老師。</li>
 </ul>
-<h4>遊戲化：組別排行、集章、軌跡</h4>
+<h4>遊戲化：徽章、任務、集章、軌跡、今日回顧</h4>
 <ul>
-<li>每次發起報到開始計時，最快全組到齊的組別得分（第 1 名 5 分、第 2 名 3 分、第 3 名 2 分，其他到齊 1 分），在行程時間前到齊再加 1 分。看板和學生頁都看得到這一站名次與今日累計。</li>
+<li>不計分，全部用徽章：每站最快全組到齊得「⚡ 閃電集合」、集合時間前到齊得「⏱ 準時到齊」，每站都到齊「★ 全勤小隊」、連續三站準時「◆ 準時三連發」、全組平均走最遠「➶ 探險家」、全組都填名字「✓ 神隊友」。看板和學生頁都看得到各組徽章。</li>
+<li>「任務」分頁：<b>估算挑戰</b>（各組交一個數字，最接近得「◎ 估算達人」、誤差 10% 內得「≈ 量感敏銳」；答案可由老師公布，或用系統算的到齊時間、步行公里數）；<b>快閃任務</b>（各組送答案、老師判定，最先答對「✦ 快閃王」、答對「✎ 任務完成」）。各組答案在公布前只有老師看得到。</li>
+<li>「回顧」分頁：自動產生今日回顧頁（路線、各站到齊順序、各組徽章、任務結果），只有組別資料，可以把連結貼到 FB 群組給學生和家長。</li>
 <li>學生每在一站報到就集一個章；學生頁顯示自己今天走了幾公里，也能看自己的軌跡地圖。</li>
 <li>「地圖」分頁可顯示每個人的移動軌跡（同組同色），排行榜上老師另外看得到各組平均走了幾公里。軌跡來自學生的報到、回報與自動回報，只有老師看得到。</li>
-<li>重新發起報到時，該站以最後一次為準計分。</li>
+<li>同一站重新發起報到時，以最後一次為準。</li>
 </ul>
 <h4>活動結束</h4>
 <ul>
@@ -267,8 +282,8 @@ const HELP_S=`<div class="guide">
 <li>按紅色的<b>我走散了</b>，老師會馬上收到你的位置。</li>
 <li>打電話給老師（頁面上「帶隊老師」那一格）。</li>
 </ol>
-<h4>組別比賽與集章</h4>
-<p>每一站<b>最快全組到齊</b>的組別得分，在集合時間前到齊再加 1 分，所以同組要互相提醒。每報到一站就集一個章，頁面上也看得到你今天走了幾公里、你的移動軌跡。</p>
+<h4>小隊徽章、任務與集章</h4>
+<p>每一站<b>最快全組到齊</b>的組拿「⚡ 閃電集合」，集合時間前到齊拿「⏱ 準時到齊」，同組要互相提醒。老師有時會發<b>估算挑戰</b>或<b>快閃任務</b>，頁面最上面會出現題目，全組討論後送一個答案。每報到一站就集一個章，頁面上也看得到你今天走了幾公里、你的移動軌跡。活動結束後可以按「今日回顧」看全部成果。</p>
 <h4>自由活動或先離隊</h4>
 <p>打開<b>自動回報</b>，每 2 分鐘會把位置傳給老師。畫面要開著，鎖螢幕就不會回報。也可以隨時按<b>回報我的位置</b>。</p>
 <h4>小提醒</h4>
@@ -296,7 +311,7 @@ const base=location.origin+location.pathname;
 const H0=location.hash.slice(1);
 const R=p=>db.ref(`trips/${T}/${p}`);
 
-const S={mode:'',tab:'board',pub:null,checks:{},allChecks:{},tracks:{},trails:true,pos:{},lost:{},phones:{},snames:{},me:'',names:[],busy:false,editing:false,cpSub:null,seenLost:{}};
+const S={mode:'',tab:'board',pub:null,estans:{},flashans:{},checks:{},allChecks:{},tracks:{},trails:true,pos:{},lost:{},phones:{},snames:{},me:'',names:[],busy:false,editing:false,cpSub:null,seenLost:{}};
 const n=()=>S.pub?.n||20, gsz=()=>S.pub?.g||4;
 const codes=()=>Array.from({length:n()},(_,i)=>'A'+pad(i+1));
 const groups=()=>{const c=codes(),g=[];for(let i=0;i<c.length;i+=gsz())g.push(c.slice(i,i+gsz()));return g};
@@ -306,6 +321,7 @@ const nameOf=c=>S.names[parseInt(c.slice(1),10)-1]||S.snames[c]||'';
 (async()=>{
   try{await firebase.auth().signInAnonymously()}catch(e){return fail('無法連線到伺服器，請確認網路後重新整理。')}
   if(!T)return landing();
+  if(q.get('view')==='recap'){S.mode='recap';R('public').on('value',s=>{S.pub=s.val();if(!S.pub)return fail('這個活動已經結束了。');render()});R('checkins').on('value',x=>{S.allChecks=x.val()||{};render()});return}
   if(K){
     try{await R('teachers/'+firebase.auth().currentUser.uid).set(K)}catch(e){return fail('老師連結無效，或這個活動已經刪除。')}
     ls.set('ft-k-'+T,K);
@@ -350,7 +366,7 @@ function landing(){
 
 /* ================= 老師端 ================= */
 function listenTeacher(){
-  if(['map','plan','share','set','help'].includes(H0))S.tab=H0;
+  if(['map','task','plan','share','recap','set','help'].includes(H0))S.tab=H0;
   R('public').on('value',s=>{
     S.pub=s.val();
     if(!S.pub)return fail('這個活動已經刪除。');
@@ -359,10 +375,12 @@ function listenTeacher(){
     render();
   },e=>fail('讀取失敗：'+e.message));
   R('checkins').on('value',x=>{S.allChecks=x.val()||{};syncChecks();render()});
-  R('tracks').on('value',x=>{S.tracks=x.val()||{};render()});
+  R('tracks').on('value',x=>{S.tracks=x.val()||{};pubStat();render()});
   R('pos').on('value',s=>{S.pos=s.val()||{};render()});
   R('phones').on('value',s=>{S.phones=s.val()||{};render()});
-  R('names').on('value',s=>{S.snames=s.val()||{};render()});
+  R('names').on('value',s=>{S.snames=s.val()||{};pubStat();render()});
+  R('estans').on('value',s=>{S.estans=s.val()||{};render()});
+  R('flashans').on('value',s=>{S.flashans=s.val()||{};render()});
   R('lost').on('value',s=>{
     S.lost=s.val()||{};
     const fresh=Object.keys(S.lost).filter(c=>!S.seenLost[c]);
@@ -380,13 +398,13 @@ async function startCheck(){
   const p=await getPos();
   const old=S.pub.cp?.id;
   const id=rand(8);
-  await R('public').update({cp:{id,t:TS,...(p?{lat:p.lat,lng:p.lng}:{})},['cps/'+id]:{stop:S.pub.stop||0,t:TS}});
+  await R('public').update({cp:{id,t:TS,...(p?{lat:p.lat,lng:p.lng}:{})},['cps/'+id]:{stop:S.pub.stop||0,t:TS,...(p?{lat:p.lat,lng:p.lng}:{})}});
   S.busy=false;toast(p?'已發起報到':'已發起報到（沒抓到你的位置，距離無法計算）');
 }
 async function goStop(i){const max=(S.pub.stops||[]).length-1;const old=S.pub.cp?.id;await R('public').update({stop:Math.max(0,Math.min(max,i)),cp:null})}
 
 function tabs(){
-  const t=S.mode==='teacher'?[['board','看板'],['map','地圖'],['plan','行程'],['share','連結'],['set','設定'],['help','說明']]:[];
+  const t=S.mode==='teacher'?[['board','看板'],['map','地圖'],['task','任務'],['plan','行程'],['share','連結'],['recap','回顧'],['set','設定'],['help','說明']]:[];
   $('#tabs').innerHTML=t.map(([k,v])=>`<button data-act="tab" data-v="${k}" aria-pressed="${S.tab===k}">${v}</button>`).join('');
 }
 
@@ -421,7 +439,8 @@ function board(){
       ${cp&&cp.lat!=null?'<svg id="radar" role="img" aria-label="學生相對集合點的位置"></svg>':cp?'<p class="small mute">發起報到時沒有取得你的位置，所以畫不出距離圖；每個人的「地圖」連結仍可用。</p>':''}
     </section>
   </div>
-  ${rankHtml(-1,true)}
+  ${tasksBoard()}
+  ${achHtml(-1,true)}
   <section style="margin:20px 0 40px"><h3>今日行程</h3>${stopList(true)}</section></div>`;
 }
 function allPos(){
@@ -431,30 +450,53 @@ function allPos(){
   return `<ul class="miss-list">${C.map(c=>{const p=S.pos[c];return `<li><span class="c num${S.lost[c]?' r':''}">${c}${nameOf(c)?`<small>${esc(nameOf(c))}</small>`:''}</span><span>${S.lost[c]?'<b style="color:var(--red)">走散求助</b>':'最後位置'}</span><small><span class="ago" data-t="${p.t}">${ago(p.t)}</span> · <a href="${mapUrl(p)}" target="_blank" rel="noopener">地圖</a>${tel(c)}</small></li>`}).join('')}</ul>`;
 }
 const fmtS=x=>x<60?Math.round(x)+' 秒':Math.floor(x/60)+' 分 '+pad(Math.round(x%60))+' 秒';
-function scores(){
-  const P=S.pub,cps=P.cps||{},stops=P.stops||[],G=groups(),tot=G.map(()=>0),per=[],latest={};
+function stopResults(){
+  const P=S.pub,cps=P.cps||{},stops=P.stops||[],G=groups(),latest={};
   Object.entries(cps).forEach(([id,c])=>{if(c&&c.t&&(!latest[c.stop]||c.t>latest[c.stop].t))latest[c.stop]={id,...c}});
-  Object.values(latest).sort((a,b)=>a.stop-b.stop).forEach(cp=>{
-    const ch=S.allChecks[cp.id]||{};
-    const res=G.map((g,i)=>{const ts=g.map(c=>ch[c]),done=ts.every(Boolean);return {i,done,n:ts.filter(Boolean).length,size:g.length,sec:done?Math.max(0,(Math.max(...ts)-cp.t)/1000):null,pts:0}});
-    const fin=res.filter(r=>r.done).sort((a,b)=>a.sec-b.sec);
-    const st=stops[cp.stop];let dl=null;
+  return Object.values(latest).sort((a,b)=>a.stop-b.stop).map(cp=>{
+    const ch=S.allChecks[cp.id]||{},st=stops[cp.stop];let dl=null;
     if(st&&/^\d\d:\d\d$/.test(st.t||'')){const d=new Date(cp.t),[h,m]=st.t.split(':').map(Number);d.setHours(h,m,59,999);dl=d.getTime()}
-    fin.forEach((r,k)=>{r.rank=k+1;r.pts=[5,3,2][k]??1;if(dl&&cp.t+r.sec*1000<=dl){r.ontime=true;r.pts+=1}tot[r.i]+=r.pts});
-    per.push({cp,stop:st,res});
+    const res=G.map((g,i)=>{const ts=g.map(c=>ch[c]),done=ts.every(Boolean),sec=done?Math.max(0,(Math.max(...ts)-cp.t)/1000):null;return {i,done,n:ts.filter(Boolean).length,size:g.length,sec,ontime:done&&dl!=null&&cp.t+sec*1000<=dl}});
+    const fin=res.filter(r=>r.done).sort((a,b)=>a.sec-b.sec);fin.forEach((r,k)=>r.order=k+1);
+    return {cp,stop:st,res};
   });
-  return {tot,per};
 }
-function rankHtml(myG,teacher){
-  const {tot,per}=scores();if(!per.length)return '';
+const BADGE={
+  fast:{g:'⚡',t:'閃電集合',d:'這一站最快全組到齊'},
+  ontime:{g:'⏱',t:'準時到齊',d:'在行程表的集合時間前全組到齊'},
+  full:{g:'★',t:'全勤小隊',d:'每一站都全組到齊'},
+  streak:{g:'◆',t:'準時三連發',d:'連續三站準時到齊'},
+  explorer:{g:'➶',t:'探險家',d:'全組平均走得最遠'},
+  team:{g:'✓',t:'神隊友',d:'全組都填好名字'},
+  est:{g:'◎',t:'估算達人',d:'估算挑戰猜得最接近'},
+  near:{g:'≈',t:'量感敏銳',d:'估算誤差在 10% 以內'},
+  flash1:{g:'✦',t:'快閃王',d:'快閃任務最先答對'},
+  flash:{g:'✎',t:'任務完成',d:'快閃任務答對'}
+};
+function achievements(){
+  const G=groups(),per=stopResults(),A=G.map(()=>[]);
+  const add=(i,k)=>{if(!A[i])return;const x=A[i].find(y=>y.k===k);if(x)x.n++;else A[i].push({k,n:1,...BADGE[k]})};
+  per.forEach(x=>{const fin=x.res.filter(r=>r.done).sort((a,b)=>a.sec-b.sec);if(fin.length&&G.length>1)add(fin[0].i,'fast');fin.forEach(r=>{if(r.ontime)add(r.i,'ontime')})});
+  if(per.length>=2)G.forEach((g,i)=>{if(per.every(x=>x.res[i].done))add(i,'full')});
+  G.forEach((g,i)=>{let run=0,ok=false;per.forEach(x=>{run=x.res[i].ontime?run+1:0;if(run>=3)ok=true});if(ok)add(i,'streak')});
+  const gs=S.pub.gstat||{},kms=G.map((g,i)=>+(gs[i]?.km||0)),mx=Math.max(0,...kms);
+  if(mx>=0.1&&G.length>1)kms.forEach((k,i)=>{if(k===mx)add(i,'explorer')});
+  G.forEach((g,i)=>{if(gs[i]?.info)add(i,'team')});
+  Object.values(S.pub.est||{}).forEach(e=>{(e.best||[]).forEach(i=>add(i,'est'));(e.near||[]).forEach(i=>add(i,'near'))});
+  Object.values(S.pub.flash||{}).forEach(f=>{const ok=Object.entries(f.ok||{}).sort((a,b)=>a[1]-b[1]);if(ok.length)add(+ok[0][0],'flash1');ok.forEach(([g])=>add(+g,'flash'))});
+  return {A,per,kms};
+}
+const badge=b=>`<span class="badge" title="${esc(b.d)}"><i>${b.g}</i><b>${esc(b.t)}${b.n>1?' ×'+b.n:''}</b></span>`;
+function achHtml(myG,teacher){
+  const {A,per,kms}=achievements();
   const cur=per.find(x=>x.cp.id===S.pub.cp?.id);
-  const km=teacher?groups().map(g=>{const v=g.map(c=>pathKm(Object.values(S.tracks[c]||{}).sort((a,b)=>a.t-b.t).map(p=>[p.t,p.lat,p.lng])));const has=v.filter(x=>x>0);return has.length?has.reduce((a,b)=>a+b,0)/has.length:0}):null;
-  const order=tot.map((p,i)=>({i,p})).sort((a,b)=>b.p-a.p||a.i-b.i);
   const curList=cur?[...cur.res].sort((a,b)=>(a.done===b.done?(a.done?a.sec-b.sec:b.n-a.n):a.done?-1:1)):[];
-  return `<section class="lb"><h3>組別排行</h3>
-  ${cur?`<p class="small mute">這一站：${esc(cur.stop?.p||'')}</p><ol class="rank">${curList.map(r=>`<li class="${r.i===myG?'mine':''}${r.done?' fin':''}"><span class="rk num">${r.done?r.rank:'–'}</span><b>第 ${r.i+1} 組</b><span>${r.done?`全組到齊 ${fmtS(r.sec)}${r.ontime?' · 準時 +1':''}`:`${r.n}/${r.size} 到了`}</span><span class="num pt">${r.done?'+'+r.pts:''}</span></li>`).join('')}</ol>`:''}
-  <p class="small mute" style="margin-top:14px">今日累計</p><ol class="rank">${order.map((o,k)=>`<li class="${o.i===myG?'mine':''}"><span class="rk num">${k+1}</span><b>第 ${o.i+1} 組</b><span>${km?`平均走了 ${km[o.i].toFixed(1)} 公里`:''}</span><span class="num pt">${o.p} 分</span></li>`).join('')}</ol>
-  <p class="small mute">每一站最快全組到齊：第 1 名 5 分、第 2 名 3 分、第 3 名 2 分，其他到齊 1 分；在行程時間前到齊再加 1 分。</p></section>`;
+  const anyBadge=A.some(a=>a.length);
+  if(!cur&&!anyBadge&&!per.length)return '';
+  return `<section class="lb"><h3>小隊成就</h3>
+  ${cur?`<p class="small mute">這一站：${esc(cur.stop?.p||'')}</p><ol class="rank">${curList.map(r=>`<li class="${r.i===myG?'mine':''}${r.done?' fin':''}"><span class="rk num">${r.done?r.order:'–'}</span><b>第 ${r.i+1} 組</b><span>${r.done?`全組到齊 ${fmtS(r.sec)}${r.ontime?' · 準時':''}`:`${r.n}/${r.size} 到了`}</span><span class="pt">${r.done&&r.order===1&&groups().length>1?'⚡':''}${r.ontime?'⏱':''}</span></li>`).join('')}</ol>`:''}
+  <div class="gach">${A.map((a,i)=>`<div class="ga${i===myG?' mine':''}"><p><b>第 ${i+1} 組</b>${teacher&&kms[i]?`<span class="small mute">平均 ${kms[i].toFixed(1)} 公里</span>`:''}</p>${a.length?a.map(badge).join(''):'<span class="small mute">還沒有徽章</span>'}</div>`).join('')}</div>
+  <details class="gd" style="margin-top:12px"><summary>徽章怎麼拿</summary><div class="badges-all">${Object.values(BADGE).map(b=>`<p>${badge({...b,n:1})} ${esc(b.d)}</p>`).join('')}</div></details></section>`;
 }
 function stopList(t){
   const P=S.pub,st=P.stops||[];
@@ -561,7 +603,7 @@ function student(){
   const P=S.pub,C=codes();
   if(S.sTrail)return `<div class="st"><div class="helpbar"><button data-act="trail">回到報到畫面</button></div><h3>我的移動軌跡</h3><p class="small mute">每次回報（按我到了、回報位置、自動回報）都會記一個點，連成你今天的路線。這些點帶隊老師也看得到，活動結束後刪除。</p><div id="tmap" style="height:60vh;min-height:320px;border-radius:14px"></div><p>共 <b class="num">${pathKm(myTrack()).toFixed(1)}</b> 公里，${myTrack().length} 個點。</p></div>`;
   if(S.sHelp)return `<div class="st"><div class="helpbar"><button data-act="shelp">回到報到畫面</button></div>${HELP_S}<div class="btns"><button class="main" data-act="shelp">回到報到畫面</button></div></div>`;
-  const hb='<div class="helpbar"><button data-act="shelp">使用說明</button></div>';
+  const hb='<div class="helpbar"><button data-act="srecap">今日回顧</button>&nbsp;<button data-act="shelp">使用說明</button></div>';
   const inApp=/FBAN|FBAV|FB_IAB|Instagram|Line\//i.test(navigator.userAgent)?'<p class="small" style="background:var(--card);padding:10px 12px;border-radius:10px;margin-top:14px">你是從 FB 或 LINE 打開的。建議點右上角「⋯」選「用瀏覽器開啟」，定位比較準，也會記住你的代號。</p>':'';
   if(!S.me)return `<div class="st">${hb}${inApp}<h3 style="margin-top:30px">你是幾號？</h3><p class="empty">老師會告訴你你的代號。選一次就好，之後會記住。</p>
     <label for="pickCode">我的代號</label><select id="pickCode" style="min-height:54px;font-size:20px">${C.map(c=>`<option>${c}</option>`).join('')}</select>
@@ -569,20 +611,21 @@ function student(){
   const stops=P.stops||[],stop=stops[P.stop]||{t:'',p:'等老師公布行程',n:''},nxt=stops[(P.stop||0)+1];
   const cp=P.cp,ok=cp&&S.checks[S.me],showNext=cp&&ok&&nxt;
   const myG=Math.floor((parseInt(S.me.slice(1),10)-1)/gsz());
-  const {per}=scores(),stamped=new Set(per.filter(x=>(S.allChecks[x.cp.id]||{})[S.me]).map(x=>x.cp.stop));
+  const per=stopResults(),stamped=new Set(per.filter(x=>(S.allChecks[x.cp.id]||{})[S.me]).map(x=>x.cp.stop));
   const km=pathKm(myTrack());
-  const stampHtml=stops.length?`<div class="next"><small>我的集章 ${stamped.size}/${stops.length}${stamped.size===stops.length?' · 全部集滿！':''}</small><div class="stamps">${stops.map((s,i)=>`<span class="stamp${stamped.has(i)?' on':''}" title="${esc(s.p)}"><i>${stamped.has(i)?'✓':i+1}</i><small>${esc(s.p)}</small></span>`).join('')}</div><p style="margin-top:10px">我今天走了 <b class="num">${km.toFixed(1)}</b> 公里 · 第 ${myG+1} 組　<button data-act="trail" style="min-height:36px;border-width:1px;font-size:14px">看我的軌跡</button></p></div>`:'';
+  const stampHtml=stops.length?`<div class="next"><small>我的集章 ${stamped.size}/${stops.length}${stamped.size===stops.length?' · 全部集滿！':''}</small><div class="stamps">${stops.map((s,i)=>`<span class="stamp${stamped.has(i)?' on':''}" title="${esc(s.p)}"><i>${stamped.has(i)?'✓':i+1}</i><small>${esc(s.p)}</small></span>`).join('')}</div><p style="margin-top:10px">我今天走了 <b class="num">${km.toFixed(1)}</b> 公里 · 第 ${myG+1} 組${[[stamped.size===stops.length&&stops.length>1,{g:'✿',t:'集章全滿',d:''}],[km>=1,{g:'①',t:'1 公里步行者',d:''}],[km>=3,{g:'③',t:'3 公里步行者',d:''}],[km>=5,{g:'⑤',t:'5 公里步行者',d:''}]].filter(x=>x[0]).map(x=>' '+badge({...x[1],n:1})).join('')}　<button data-act="trail" style="min-height:36px;border-width:1px;font-size:14px">看我的軌跡</button></p></div>`:'';
   const card=showNext?nxt:stop;
   return `<div class="st">
     ${hb}${inApp}<div class="me"><b class="num">${esc(S.me)}</b><button data-act="unpick">不是我</button></div>
     ${cp&&!ok?`<p class="prompt">老師在「${esc(stop.p)}」發起報到</p><button class="big" data-act="here" ${S.busy?'disabled':''}>${S.busy?'定位中…':'我到了'}</button>`:
       ok?`<div class="okbox"><b>已報到 ✓</b>${hm(S.checks[S.me])} · ${esc(stop.p)}</div>`:''}
     ${S.sentLost?`<div class="lostbox"><b>已通知老師</b><br>請留在原地，打電話給老師。<br><button data-act="unlost">我找到大家了</button></div>`:''}
+    ${tasksStudent(myG)}
     ${stampHtml}
     <div class="next"><small>${showNext?'接下來':'現在要去'}</small><h2>${esc(card.p)}</h2><p>${card.t?`<b class="num">${esc(card.t)}</b> 集合`:''}${card.n?' · '+esc(card.n):''}</p></div>
     ${phoneCard()}
     <div class="contact"><b>帶隊老師</b>${P.phones?esc(P.phones):'（老師還沒填聯絡方式）'}</div>
-    ${rankHtml(myG,false)}
+    ${achHtml(myG,false)}
     <h3>今日行程</h3>${stopList(false)}
     <h3 style="margin-top:22px">回報位置</h3>
     <div class="rep"><button data-act="report" ${S.busy?'disabled':''}>${S.busy?'定位中…':'回報我的位置'}</button><button class="lostbtn" style="margin:0;min-height:56px" data-act="lost">我走散了</button></div>
@@ -644,18 +687,100 @@ function drawTrail(){
   L.circleMarker(pts[pts.length-1],{radius:9,color:'#141414',fillColor:'#ffd21f',fillOpacity:1}).bindTooltip('現在').addTo(TM);
   TM.fitBounds(pts,{padding:[30,30],maxZoom:17});
 }
+/* ================= 任務：估算挑戰、快閃任務 ================= */
+const EST_KIND={custom:'老師公布答案',gather:'下一站全組到齊要幾分鐘（系統自動算）',km:'到公布前全組平均再走幾公里（系統自動算）'};
+const open_=o=>Object.entries(o||{}).sort((a,b)=>(b[1].t||0)-(a[1].t||0));
+function tasksStudent(myG){
+  const est=open_(S.pub.est),fl=open_(S.pub.flash);
+  const live=[...est.filter(([,e])=>e.open).map(([id,e])=>({id,e,k:'est'})),...fl.filter(([,f])=>f.open).map(([id,f])=>({id,e:f,k:'flash'}))];
+  const done=[...est.filter(([,e])=>!e.open).slice(0,2).map(([id,e])=>({id,e,k:'est'})),...fl.filter(([,f])=>!f.open).slice(0,2).map(([id,f])=>({id,e:f,k:'flash'}))];
+  if(!live.length&&!done.length)return '';
+  const mine=id=>ls.get('ft-ans-'+T+'-'+id);
+  return `${live.map(({id,e,k})=>`<div class="task"><small>${k==='est'?'估算挑戰 · 全組交一個答案':'快閃任務 · 全組交一個答案'}</small><h2>${esc(e.q)}</h2>
+    <div class="ansrow"><input id="ans-${id}" data-keep ${k==='est'?'type="number" inputmode="decimal" step="any"':'maxlength="100"'} placeholder="${k==='est'?'你們的估計'+(e.unit?'（'+esc(e.unit)+'）':''):'你們的答案'}"><button data-act="ans" data-id="${id}" data-k="${k}">送出</button></div>
+    ${mine(id)?`<p class="small">第 ${myG+1} 組已送出：<b>${esc(mine(id))}</b>（同組任何人都可以改，最後送出的算數）</p>`:`<p class="small mute">還沒送出。可以先跟組員討論。</p>`}${k==='flash'&&(e.ok||{})[myG]?'<p><b>老師判定：答對了！</b></p>':''}</div>`).join('')}
+  ${done.map(({id,e,k})=>`<div class="task done"><small>${k==='est'?'估算挑戰 · 已公布':'快閃任務 · 已結束'}</small><p><b>${esc(e.q)}</b></p>${k==='est'&&e.res&&e.res[myG]?`<p class="small">你們猜 ${esc(e.res[myG].v)}，${e.kind==='custom'?'答案':'你們實際是'} <b>${esc(e.res[myG].truth)}</b>${e.unit?' '+esc(e.unit):''}${(e.best||[]).includes(myG)?' · ◎ 估算達人':''}${(e.near||[]).includes(myG)?' · ≈ 量感敏銳':''}</p>`:''}${k==='est'&&e.truthText?`<p class="small mute">${esc(e.truthText)}</p>`:''}${k==='flash'?`<p class="small">${(e.ok||{})[myG]?'你們答對了 ✎':'這次沒有答對'}${e.answer?'。參考答案：'+esc(e.answer):''}</p>`:''}</div>`).join('')}`;
+}
+function tasksBoard(){
+  const est=open_(S.pub.est).filter(([,e])=>e.open),fl=open_(S.pub.flash).filter(([,f])=>f.open);
+  if(!est.length&&!fl.length)return '';
+  return `<section class="lb"><h3>進行中的任務</h3>${est.map(([id,e])=>`<p>估算：${esc(e.q)} · 已有 ${Object.keys(S.estans[id]||{}).length}/${groups().length} 組作答</p>`).join('')}${fl.map(([id,f])=>`<p>快閃：${esc(f.q)} · 已有 ${Object.keys(S.flashans[id]||{}).length}/${groups().length} 組作答，${Object.keys(f.ok||{}).length} 組答對</p>`).join('')}<p class="small mute">到「任務」分頁公布答案或判定。</p></section>`;
+}
+function tasksTab(){
+  const G=groups(),est=open_(S.pub.est),fl=open_(S.pub.flash);
+  return `<div class="wrap form">
+  <h3>估算挑戰</h3><p class="small mute">每組交一個數字，最接近的組得「◎ 估算達人」，誤差 10% 以內得「≈ 量感敏銳」。各組答案在公布前只有老師看得到。</p>
+  <label for="eQ">題目</label><input id="eQ" data-keep maxlength="80" placeholder="例如：到科博館要走幾公里？">
+  <label for="eU">單位</label><input id="eU" data-keep maxlength="10" placeholder="公里、分鐘、人…">
+  <label for="eK">答案怎麼來</label><select id="eK" data-keep>${Object.entries(EST_KIND).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select>
+  <div class="btns"><button class="main" data-act="newEst">發布估算挑戰</button></div>
+  ${est.map(([id,e])=>{const a=S.estans[id]||{};return `<div class="task${e.open?'':' done'}"><small>${e.open?'作答中':'已公布'} · ${esc(EST_KIND[e.kind]||'')}</small><p><b>${esc(e.q)}</b>${e.unit?'（'+esc(e.unit)+'）':''}</p>
+    <ul class="small">${G.map((g,i)=>`<li>第 ${i+1} 組：${a[i]?esc(a[i].v):'<span class="mute">未作答</span>'}${e.res&&e.res[i]?` → 實際 ${esc(e.res[i].truth)}`:''}${(e.best||[]).includes(i)?' ◎':''}${(e.near||[]).includes(i)?' ≈':''}</li>`).join('')}</ul>
+    ${e.open?`${e.kind==='custom'?`<div class="ansrow"><input id="truth-${id}" data-keep type="number" inputmode="decimal" step="any" placeholder="正確答案"><button data-act="revealEst" data-id="${id}">截止並公布</button></div>`:`<div class="btns"><button data-act="revealEst" data-id="${id}">截止並用系統數據公布</button></div>`}`:''}</div>`}).join('')}
+  <h3 style="margin-top:34px">快閃任務</h3><p class="small mute">發一題到所有學生手機，各組送出答案後由老師判定。最先答對的組得「✦ 快閃王」，答對的組都得「✎ 任務完成」。</p>
+  <label for="fQ">題目</label><input id="fQ" data-keep maxlength="100" placeholder="例如：找到恐龍廳的暴龍，牠的學名是？">
+  <label for="fA">參考答案 <small>（結束後才給學生看，可不填）</small></label><input id="fA" data-keep maxlength="100">
+  <div class="btns"><button class="main" data-act="newFlash">發布快閃任務</button></div>
+  ${fl.map(([id,f])=>{const a=S.flashans[id]||{};return `<div class="task${f.open?'':' done'}"><small>${f.open?'作答中':'已結束'}</small><p><b>${esc(f.q)}</b>${f.answer?`<span class="small mute">　參考答案：${esc(f.answer)}</span>`:''}</p>
+    <ul class="small">${G.map((g,i)=>`<li>第 ${i+1} 組：${a[i]?esc(a[i].a)+' <span class="mute">'+hm(a[i].t)+'</span>':'<span class="mute">未作答</span>'} ${(f.ok||{})[i]?'<b>✎ 答對</b>':(f.open&&a[i]?`<button data-act="okFlash" data-id="${id}" data-g="${i}" style="min-height:34px;font-size:13px;border-width:1px">判定答對</button>`:'')}</li>`).join('')}</ul>
+    ${f.open?`<div class="btns"><button data-act="endFlash" data-id="${id}">結束這題</button></div>`:''}</div>`}).join('')}
+  </div>`;
+}
+async function revealEst(id){
+  const e=S.pub.est[id],G=groups(),a=S.estans[id]||{};let truth={},text='';
+  if(e.kind==='custom'){const v=parseFloat($('#truth-'+id)?.value);if(!isFinite(v))return toast('請先填正確答案');G.forEach((g,i)=>truth[i]=v)}
+  else if(e.kind==='gather'){const x=stopResults().find(r=>r.cp.t>e.t);if(!x)return toast('建立題目之後還沒有發起過報到');x.res.forEach(r=>{if(r.done)truth[r.i]=+(r.sec/60).toFixed(1)});text=`以「${x.stop?.p||''}」那次報到計算`}
+  else {const base=e.base||{};G.forEach((g,i)=>{const now=+(S.pub.gstat?.[i]?.km||0);truth[i]=+Math.max(0,now-(base[i]||0)).toFixed(2)})}
+  const res={},err=[];
+  G.forEach((g,i)=>{if(a[i]&&truth[i]!=null){const t=truth[i],v=a[i].v,rel=Math.abs(v-t)/Math.max(Math.abs(t),1e-9);res[i]={v,truth:t};err.push({i,rel})}});
+  if(!err.length)return toast('還沒有組別作答，或沒有可比較的數據');
+  const mn=Math.min(...err.map(x=>x.rel));
+  await R('public/est/'+id).update({open:false,res,best:err.filter(x=>x.rel===mn).map(x=>x.i),near:err.filter(x=>x.rel<=0.1).map(x=>x.i),truthText:text});
+  toast('已公布');
+}
+/* ================= 今日回顧 ================= */
+function recapHtml(teacher){
+  const P=S.pub,{A,per,kms}=achievements(),G=groups(),d=P.created?new Date(P.created):new Date();
+  const link=base+'?t='+T+'&view=recap';
+  return `<section class="hero"><div class="wrap"><p class="small" style="margin:0 0 4px;font-weight:700">${d.getFullYear()}/${d.getMonth()+1}/${d.getDate()} 今日回顧</p><h2>${esc(P.name||'')}</h2><p>${(P.stops||[]).length} 站 · ${G.length} 組 · 共蒐集 ${A.reduce((n,a)=>n+a.reduce((m,b)=>m+b.n,0),0)} 枚徽章</p></div></section>
+  <div class="wrap">
+  ${teacher?`<div class="linkbox" style="margin-top:16px">這一頁只有組別資料，沒有個人名字、電話和位置，可以貼到 FB 群組給學生和家長看。<code>${esc(link)}</code><button data-act="copy" data-v="${esc(link)}">複製回顧連結</button></div>`:''}
+  <h3 style="margin-top:22px">我們走過的路線</h3><div id="rmap" style="height:46vh;min-height:300px;border-radius:14px"></div><p class="small mute">以老師每站發起報到的位置連成。</p>
+  <h3 style="margin-top:22px">各組徽章</h3>
+  <div class="gach">${A.map((a,i)=>`<div class="ga"><p><b>第 ${i+1} 組</b>${kms[i]?`<span class="small mute">平均走了 ${kms[i].toFixed(1)} 公里</span>`:''}</p>${a.length?a.map(badge).join(''):'<span class="small mute">還沒有徽章</span>'}</div>`).join('')}</div>
+  <h3 style="margin-top:22px">每一站</h3>
+  ${per.length?per.map(x=>`<div class="task done"><small>${x.stop?.t?esc(x.stop.t)+' · ':''}第 ${x.cp.stop+1} 站</small><p><b>${esc(x.stop?.p||'')}</b></p><ol class="rank">${[...x.res].filter(r=>r.done).sort((a,b)=>a.sec-b.sec).map(r=>`<li class="fin"><span class="rk num">${r.order}</span><b>第 ${r.i+1} 組</b><span>全組到齊 ${fmtS(r.sec)}${r.ontime?' · 準時':''}</span><span class="pt">${r.order===1&&G.length>1?'⚡':''}${r.ontime?'⏱':''}</span></li>`).join('')}</ol></div>`).join(''):'<p class="empty">還沒有報到紀錄。</p>'}
+  ${Object.values(P.est||{}).filter(e=>!e.open).map(e=>`<div class="task done"><small>估算挑戰</small><p><b>${esc(e.q)}</b></p><p class="small">${G.map((g,i)=>e.res&&e.res[i]?`第 ${i+1} 組猜 ${esc(e.res[i].v)}／實際 ${esc(e.res[i].truth)}${(e.best||[]).includes(i)?' ◎':''}`:'').filter(Boolean).join('　')}</p></div>`).join('')}
+  ${Object.values(P.flash||{}).filter(f=>!f.open).map(f=>`<div class="task done"><small>快閃任務</small><p><b>${esc(f.q)}</b>${f.answer?'　答案：'+esc(f.answer):''}</p><p class="small">答對：${Object.keys(f.ok||{}).map(g=>'第 '+(+g+1)+' 組').join('、')||'沒有'}</p></div>`).join('')}
+  <p class="small mute" style="margin:28px 0 40px">出隊報到 · 這頁只顯示組別成果。</p></div>`;
+}
+let RM=null;
+function drawRecap(){
+  if(!window.L||!$('#rmap'))return;if(RM)try{RM.remove()}catch(e){}
+  RM=L.map('rmap',{scrollWheelZoom:false});L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; OpenStreetMap'}).addTo(RM);
+  const pts=stopResults().filter(x=>x.cp.lat!=null).map(x=>({ll:[x.cp.lat,x.cp.lng],n:x.cp.stop+1,p:x.stop?.p||''}));
+  if(!pts.length){RM.setView([24.43,118.32],12);return}
+  L.polyline(pts.map(x=>x.ll),{color:'#e0a800',weight:5,dashArray:'8 6'}).addTo(RM);
+  pts.forEach(x=>L.circleMarker(x.ll,{radius:11,color:'#141414',weight:2,fillColor:'#ffd21f',fillOpacity:1}).bindTooltip(x.n+' '+esc(x.p),{permanent:true,direction:'right',offset:[10,0]}).addTo(RM));
+  RM.fitBounds(pts.map(x=>x.ll),{padding:[40,40],maxZoom:16});
+}
 /* ================= 繪製與事件 ================= */
 function render(){
   if(!S.pub)return;
   $('#tripName').textContent=S.pub.name||'';
   tabs();
   if(S.mode==='student'&&S.sTrail&&$('#tmap'))return;
+  if(S.mode==='student'&&S.sRecap&&$('#rmap'))return;
+  const keepV={};document.querySelectorAll('[data-keep]').forEach(e=>{if(e.id)keepV[e.id]=e.value});const fid=document.activeElement?.id;
   if(S.mode==='teacher'&&S.tab==='map'){if(!$('#map'))$('#app').innerHTML=mapView();updateMap();return}
   if(S.mode==='teacher'&&S.editing&&S.tab!=='board')return;
   let h='';
-  if(S.mode==='student')h=student();
+  if(S.mode==='recap')h=recapHtml(false);
+  else if(S.mode==='student')h=(S.sRecap?`<div class="st" style="max-width:900px"><div class="helpbar"><button data-act="srecap">回到報到畫面</button></div></div>`+recapHtml(false):student());
   else if(S.tab==='board')h=board();
   else if(S.tab==='plan'){h=plan();S.editing=true}
+  else if(S.tab==='task')h=tasksTab();
+  else if(S.tab==='recap'){h=recapHtml(true);S.editing=true}
   else if(S.tab==='share'){h=share();S.editing=true}
   else if(S.tab==='help'){h=`<div class="wrap form">${HELP_T}<hr style="margin:32px 0;border:0;border-top:1px solid var(--line)">${HELP_S}</div>`;S.editing=true}
   else {h=settings();S.editing=true}
@@ -663,6 +788,8 @@ function render(){
   $('#app').innerHTML=h;
   if(keep!=null&&$('#myPhone'))$('#myPhone').value=keep;
   if(keepN!=null&&$('#myName'))$('#myName').value=keepN;
+  Object.entries(keepV).forEach(([k,v])=>{const e=document.getElementById(k);if(e)e.value=v});if(fid&&document.getElementById(fid)&&fid!=='app')document.getElementById(fid).focus();
+  if($('#rmap'))drawRecap();
   const svg=$('#radar');if(svg){ro.disconnect();ro.observe(svg);radar()}
   if($('#tmap'))drawTrail();
   if(S.tab==='share'&&S.mode==='teacher'&&window.QRCode)new QRCode($('#qr'),{text:base+'?t='+T,width:220,height:220});
@@ -691,12 +818,25 @@ document.addEventListener('click',async e=>{
   else if(a==='copy'){try{await navigator.clipboard.writeText(b.dataset.v);toast('已複製')}catch(err){toast('無法自動複製，請長按連結文字複製')}}
   else if(a==='saveSet'){await R('public').update({name:$('#sName').value.trim().slice(0,40),phones:$('#sPh').value.trim().slice(0,300)});toast('已儲存')}
   else if(a==='saveNames'){S.names=$('#sNames').value.split('\n').map(s=>s.trim());ls.set('ft-names-'+T,S.names.join('\n'));toast('名單已存在這支手機')}
-  else if(a==='clearPos')ask('清除所有報到紀錄與位置？','全部學生的名字、位置、軌跡、電話、報到紀錄、組別分數與走散警示都會刪除，無法復原。行程會保留。','清除',()=>ask('再確認一次','確定要刪除這次活動的全部位置資料嗎？','確定刪除',async()=>{await Promise.all(['pos','lost','checkins','phones','names','tracks','public/cps'].map(p=>R(p).remove()));await R('public').update({cp:null,reset:TS});toast('位置資料已清除')}));
+  else if(a==='clearPos')ask('清除所有報到紀錄與位置？','全部學生的名字、位置、軌跡、電話、報到紀錄、任務、徽章與走散警示都會刪除，無法復原。行程會保留。','清除',()=>ask('再確認一次','確定要刪除這次活動的全部位置資料嗎？','確定刪除',async()=>{await Promise.all(['pos','lost','checkins','phones','names','tracks','estans','flashans','public/cps','public/est','public/flash','public/gstat'].map(p=>R(p).remove()));await R('public').update({cp:null,reset:TS});toast('位置資料已清除')}));
   else if(a==='delTrip')ask('刪除整個活動？','行程、報到紀錄、位置全部刪除，學生和老師連結都會失效，無法復原。','刪除',()=>ask('再確認一次','真的要刪除「'+(S.pub.name||'這個活動')+'」嗎？','確定刪除',async()=>{await db.ref('trips/'+T).remove();recent.drop(T);ls.del('ft-k-'+T);ls.del('ft-names-'+T);location.href=base}));
   else if(a==='pick'){S.me=$('#pickCode').value;ls.set('ft-me-'+T,S.me);const ph=ls.get('ft-ph-'+T),nm=ls.get('ft-nm-'+T);if(ph)R('phones/'+S.me).set(ph).catch(()=>{});if(nm)R('names/'+S.me).set(nm).catch(()=>{});render()}
   else if(a==='unpick'){setAuto(false);if(S.me){if(ls.get('ft-ph-'+T))R('phones/'+S.me).remove().catch(()=>{});if(ls.get('ft-nm-'+T))R('names/'+S.me).remove().catch(()=>{})}S.me='';ls.del('ft-me-'+T);render()}
   else if(a==='here')checkIn();
   else if(a==='report')report(false);
+  else if(a==='srecap'){S.sRecap=!S.sRecap;S.sHelp=false;render();scrollTo(0,0)}
+  else if(a==='ans'){const id=b.dataset.id,k=b.dataset.k,el=$('#ans-'+id),raw=(el?.value||'').trim();if(!raw)return toast('先填答案');
+    const g=Math.floor((parseInt(S.me.slice(1),10)-1)/gsz());
+    if(k==='est'){const v=parseFloat(raw);if(!isFinite(v))return toast('請填數字');try{await R(`estans/${id}/${g}`).set({v,t:TS,by:S.me})}catch(err){return toast('送不出去，可能已經截止')}ls.set('ft-ans-'+T+'-'+id,String(v))}
+    else{try{await R(`flashans/${id}/${g}`).set({a:raw.slice(0,100),t:TS,by:S.me})}catch(err){return toast('送不出去，可能已經結束')}ls.set('ft-ans-'+T+'-'+id,raw.slice(0,100))}
+    el.value='';render();toast('已送出，代表第 '+(g+1)+' 組')}
+  else if(a==='newEst'){const qv=$('#eQ').value.trim();if(!qv)return toast('先寫題目');const kind=$('#eK').value,id=rand(6);
+    const base={};if(kind==='km')groups().forEach((g,i)=>base[i]=+(S.pub.gstat?.[i]?.km||0));
+    await R('public/est/'+id).set({q:qv.slice(0,80),unit:$('#eU').value.trim().slice(0,10),kind,open:true,t:TS,base});$('#eQ').value='';$('#eU').value='';render();toast('已發布到學生手機')}
+  else if(a==='revealEst')ask('截止並公布？','各組不能再改答案，結果會顯示在學生手機上。','公布',()=>revealEst(b.dataset.id));
+  else if(a==='newFlash'){const qv=$('#fQ').value.trim();if(!qv)return toast('先寫題目');await R('public/flash/'+rand(6)).set({q:qv.slice(0,100),answer:$('#fA').value.trim().slice(0,100),open:true,t:TS});$('#fQ').value='';$('#fA').value='';render();toast('已發布到學生手機')}
+  else if(a==='okFlash')R(`public/flash/${b.dataset.id}/ok/${b.dataset.g}`).set(TS);
+  else if(a==='endFlash')ask('結束這題快閃任務？','各組不能再送答案，參考答案會顯示給學生。','結束',()=>R(`public/flash/${b.dataset.id}/open`).set(false));
   else if(a==='trail'){S.sTrail=!S.sTrail;render();scrollTo(0,0)}
   else if(a==='trails'){S.trails=!S.trails;fitted=true;updateMap()}
   else if(a==='shelp'){S.sHelp=!S.sHelp;render();scrollTo(0,0)}
@@ -707,6 +847,12 @@ document.addEventListener('click',async e=>{
   else if(a==='lost')ask('要通知老師你走散了嗎？','會把你現在的位置傳給老師。請留在原地、打給老師。','通知老師',sendLost);
   else if(a==='unlost'){await R('lost/'+S.me).remove();S.sentLost=false;render()}
 });
+let statT=null;
+function pubStat(){clearTimeout(statT);statT=setTimeout(()=>{if(!S.pub)return;
+  const st=groups().map(g=>{const v=g.map(c=>pathKm(Object.values(S.tracks[c]||{}).sort((a,b)=>a.t-b.t).map(p=>[p.t,p.lat,p.lng]))).filter(x=>x>0);
+    return {km:v.length?+(v.reduce((a,b)=>a+b,0)/v.length).toFixed(2):0,info:g.every(c=>S.snames[c])}});
+  if(JSON.stringify(st)!==JSON.stringify(S.pub.gstat||[]))R('public/gstat').set(st).catch(()=>{});
+},3000)}
 function syncChecks(){S.checks=(S.pub?.cp&&S.allChecks[S.pub.cp.id])||{}}
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeDlg()});
 }
