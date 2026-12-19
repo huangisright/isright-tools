@@ -130,6 +130,19 @@ h3{font-size:20px;margin:0 0 12px;font-weight:900}
 .dlg .go{background:var(--red);border-color:var(--red);color:#fff}
 .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-weight:700;opacity:0;transition:opacity .3s;pointer-events:none;z-index:10;max-width:90vw}
 .toast.on{opacity:1}
+.rank{list-style:none;margin:6px 0 0;padding:0}
+.rank li{display:grid;grid-template-columns:32px auto minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px 10px;border-radius:10px;margin:4px 0;background:var(--card)}
+.rank li.fin{background:light-dark(#eef7f1,#1b2a20)}
+.rank li.mine{outline:3px solid var(--y)}
+.rank .rk{font-size:20px;font-weight:700;text-align:center}
+.rank .pt{font-weight:700}
+.rank li span:nth-child(3){font-size:14px;color:var(--mute)}
+.lb{margin:24px 0 8px}
+.stamps{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:8px;margin-top:8px}
+.stamp{display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center}
+.stamp i{font-style:normal;width:46px;height:46px;border-radius:50%;border:2px dashed var(--mute);display:flex;align-items:center;justify-content:center;font-weight:700;color:var(--mute)}
+.stamp.on i{border:3px solid var(--red);color:var(--red);transform:rotate(-12deg);background:light-dark(#fff3f2,#2a1716)}
+.stamp small{font-size:12px;line-height:1.2;color:var(--mute);overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 .guide h4{font-size:17px;margin:22px 0 6px}
 .guide ol,.guide ul{padding-left:22px;margin:0}
 .guide li{margin:6px 0}
@@ -216,6 +229,13 @@ const HELP_T=`<div class="guide">
 <li>「地圖」分頁：用實際地圖標出每個人最後回報的位置，點圓點可看時間、導航、撥號。</li>
 <li>學生自由活動或先離隊：請他打開「自動回報」，畫面開著時每 2 分鐘回報一次。網頁鎖螢幕就停，長時間離隊建議另外用 Google 地圖「位置分享」給老師。</li>
 </ul>
+<h4>遊戲化：組別排行、集章、軌跡</h4>
+<ul>
+<li>每次發起報到開始計時，最快全組到齊的組別得分（第 1 名 5 分、第 2 名 3 分、第 3 名 2 分，其他到齊 1 分），在行程時間前到齊再加 1 分。看板和學生頁都看得到這一站名次與今日累計。</li>
+<li>學生每在一站報到就集一個章；學生頁顯示自己今天走了幾公里，也能看自己的軌跡地圖。</li>
+<li>「地圖」分頁可顯示每個人的移動軌跡（同組同色），排行榜上老師另外看得到各組平均走了幾公里。軌跡來自學生的報到、回報與自動回報，只有老師看得到。</li>
+<li>重新發起報到時，該站以最後一次為準計分。</li>
+</ul>
 <h4>活動結束</h4>
 <ul>
 <li>回學校後到「設定」：<b>清除所有報到紀錄與位置</b>（刪名字、電話、位置、報到，保留行程），或<b>刪除整個活動</b>。都要確認兩次，無法復原。</li>
@@ -247,12 +267,14 @@ const HELP_S=`<div class="guide">
 <li>按紅色的<b>我走散了</b>，老師會馬上收到你的位置。</li>
 <li>打電話給老師（頁面上「帶隊老師」那一格）。</li>
 </ol>
+<h4>組別比賽與集章</h4>
+<p>每一站<b>最快全組到齊</b>的組別得分，在集合時間前到齊再加 1 分，所以同組要互相提醒。每報到一站就集一個章，頁面上也看得到你今天走了幾公里、你的移動軌跡。</p>
 <h4>自由活動或先離隊</h4>
 <p>打開<b>自動回報</b>，每 2 分鐘會把位置傳給老師。畫面要開著，鎖螢幕就不會回報。也可以隨時按<b>回報我的位置</b>。</p>
 <h4>小提醒</h4>
 <ul>
 <li>關掉頁面再打開，資料都還在，不用重填。</li>
-<li>你的位置只在按按鈕或開著自動回報時才傳，活動結束後全部刪除。</li>
+<li>你的位置和軌跡只在按按鈕或開著自動回報時才記錄，只有老師看得到，活動結束後全部刪除。</li>
 </ul>
 </div>`;
 /* ================= Firebase ================= */
@@ -274,7 +296,7 @@ const base=location.origin+location.pathname;
 const H0=location.hash.slice(1);
 const R=p=>db.ref(`trips/${T}/${p}`);
 
-const S={mode:'',tab:'board',pub:null,checks:{},pos:{},lost:{},phones:{},snames:{},me:'',names:[],busy:false,editing:false,cpSub:null,seenLost:{}};
+const S={mode:'',tab:'board',pub:null,checks:{},allChecks:{},tracks:{},trails:true,pos:{},lost:{},phones:{},snames:{},me:'',names:[],busy:false,editing:false,cpSub:null,seenLost:{}};
 const n=()=>S.pub?.n||20, gsz=()=>S.pub?.g||4;
 const codes=()=>Array.from({length:n()},(_,i)=>'A'+pad(i+1));
 const groups=()=>{const c=codes(),g=[];for(let i=0;i<c.length;i+=gsz())g.push(c.slice(i,i+gsz()));return g};
@@ -333,14 +355,11 @@ function listenTeacher(){
     S.pub=s.val();
     if(!S.pub)return fail('這個活動已經刪除。');
     recent.put(T,'teacher',S.pub.name);
-    const id=S.pub.cp?.id||null;
-    if(id!==S.cpSub){
-      if(S.cpSub)R('checkins/'+S.cpSub).off();
-      S.cpSub=id;S.checks={};
-      if(id)R('checkins/'+id).on('value',x=>{S.checks=x.val()||{};render()});
-    }
+    syncChecks();
     render();
   },e=>fail('讀取失敗：'+e.message));
+  R('checkins').on('value',x=>{S.allChecks=x.val()||{};syncChecks();render()});
+  R('tracks').on('value',x=>{S.tracks=x.val()||{};render()});
   R('pos').on('value',s=>{S.pos=s.val()||{};render()});
   R('phones').on('value',s=>{S.phones=s.val()||{};render()});
   R('names').on('value',s=>{S.snames=s.val()||{};render()});
@@ -353,17 +372,18 @@ function listenTeacher(){
   });
   // 打開老師頁時，清掉 18 小時以前的位置
   R('pos').once('value').then(s=>{const v=s.val()||{},old=now()-18*3600e3;Object.entries(v).forEach(([c,p])=>{if(p.t<old)R('pos/'+c).remove()})});
+  R('tracks').once('value').then(s=>{const v=s.val()||{},old=now()-18*3600e3;Object.entries(v).forEach(([c,l])=>Object.entries(l||{}).forEach(([k,p])=>{if(p.t<old)R(`tracks/${c}/${k}`).remove()}))});
 }
 
 async function startCheck(){
   if(S.busy)return;S.busy=true;toast('取得集合點位置…');
   const p=await getPos();
   const old=S.pub.cp?.id;
-  await R('public/cp').set({id:rand(8),t:TS,...(p?{lat:p.lat,lng:p.lng}:{})});
-  if(old)R('checkins/'+old).remove();
+  const id=rand(8);
+  await R('public').update({cp:{id,t:TS,...(p?{lat:p.lat,lng:p.lng}:{})},['cps/'+id]:{stop:S.pub.stop||0,t:TS}});
   S.busy=false;toast(p?'已發起報到':'已發起報到（沒抓到你的位置，距離無法計算）');
 }
-async function goStop(i){const max=(S.pub.stops||[]).length-1;const old=S.pub.cp?.id;await R('public').update({stop:Math.max(0,Math.min(max,i)),cp:null});if(old)R('checkins/'+old).remove()}
+async function goStop(i){const max=(S.pub.stops||[]).length-1;const old=S.pub.cp?.id;await R('public').update({stop:Math.max(0,Math.min(max,i)),cp:null})}
 
 function tabs(){
   const t=S.mode==='teacher'?[['board','看板'],['map','地圖'],['plan','行程'],['share','連結'],['set','設定'],['help','說明']]:[];
@@ -401,6 +421,7 @@ function board(){
       ${cp&&cp.lat!=null?'<svg id="radar" role="img" aria-label="學生相對集合點的位置"></svg>':cp?'<p class="small mute">發起報到時沒有取得你的位置，所以畫不出距離圖；每個人的「地圖」連結仍可用。</p>':''}
     </section>
   </div>
+  ${rankHtml(-1,true)}
   <section style="margin:20px 0 40px"><h3>今日行程</h3>${stopList(true)}</section></div>`;
 }
 function allPos(){
@@ -408,6 +429,32 @@ function allPos(){
   const tel=c=>S.phones[c]?` · <a class="tel" href="tel:${esc(S.phones[c].replace(/[^0-9+]/g,''))}">打給他</a>`:'';
   if(!C.length)return '<p class="empty">還沒有人回報位置。發起報到，或請學生按「回報我的位置」。完整地圖在「地圖」分頁。</p>';
   return `<ul class="miss-list">${C.map(c=>{const p=S.pos[c];return `<li><span class="c num${S.lost[c]?' r':''}">${c}${nameOf(c)?`<small>${esc(nameOf(c))}</small>`:''}</span><span>${S.lost[c]?'<b style="color:var(--red)">走散求助</b>':'最後位置'}</span><small><span class="ago" data-t="${p.t}">${ago(p.t)}</span> · <a href="${mapUrl(p)}" target="_blank" rel="noopener">地圖</a>${tel(c)}</small></li>`}).join('')}</ul>`;
+}
+const fmtS=x=>x<60?Math.round(x)+' 秒':Math.floor(x/60)+' 分 '+pad(Math.round(x%60))+' 秒';
+function scores(){
+  const P=S.pub,cps=P.cps||{},stops=P.stops||[],G=groups(),tot=G.map(()=>0),per=[],latest={};
+  Object.entries(cps).forEach(([id,c])=>{if(c&&c.t&&(!latest[c.stop]||c.t>latest[c.stop].t))latest[c.stop]={id,...c}});
+  Object.values(latest).sort((a,b)=>a.stop-b.stop).forEach(cp=>{
+    const ch=S.allChecks[cp.id]||{};
+    const res=G.map((g,i)=>{const ts=g.map(c=>ch[c]),done=ts.every(Boolean);return {i,done,n:ts.filter(Boolean).length,size:g.length,sec:done?Math.max(0,(Math.max(...ts)-cp.t)/1000):null,pts:0}});
+    const fin=res.filter(r=>r.done).sort((a,b)=>a.sec-b.sec);
+    const st=stops[cp.stop];let dl=null;
+    if(st&&/^\d\d:\d\d$/.test(st.t||'')){const d=new Date(cp.t),[h,m]=st.t.split(':').map(Number);d.setHours(h,m,59,999);dl=d.getTime()}
+    fin.forEach((r,k)=>{r.rank=k+1;r.pts=[5,3,2][k]??1;if(dl&&cp.t+r.sec*1000<=dl){r.ontime=true;r.pts+=1}tot[r.i]+=r.pts});
+    per.push({cp,stop:st,res});
+  });
+  return {tot,per};
+}
+function rankHtml(myG,teacher){
+  const {tot,per}=scores();if(!per.length)return '';
+  const cur=per.find(x=>x.cp.id===S.pub.cp?.id);
+  const km=teacher?groups().map(g=>{const v=g.map(c=>pathKm(Object.values(S.tracks[c]||{}).sort((a,b)=>a.t-b.t).map(p=>[p.t,p.lat,p.lng])));const has=v.filter(x=>x>0);return has.length?has.reduce((a,b)=>a+b,0)/has.length:0}):null;
+  const order=tot.map((p,i)=>({i,p})).sort((a,b)=>b.p-a.p||a.i-b.i);
+  const curList=cur?[...cur.res].sort((a,b)=>(a.done===b.done?(a.done?a.sec-b.sec:b.n-a.n):a.done?-1:1)):[];
+  return `<section class="lb"><h3>組別排行</h3>
+  ${cur?`<p class="small mute">這一站：${esc(cur.stop?.p||'')}</p><ol class="rank">${curList.map(r=>`<li class="${r.i===myG?'mine':''}${r.done?' fin':''}"><span class="rk num">${r.done?r.rank:'–'}</span><b>第 ${r.i+1} 組</b><span>${r.done?`全組到齊 ${fmtS(r.sec)}${r.ontime?' · 準時 +1':''}`:`${r.n}/${r.size} 到了`}</span><span class="num pt">${r.done?'+'+r.pts:''}</span></li>`).join('')}</ol>`:''}
+  <p class="small mute" style="margin-top:14px">今日累計</p><ol class="rank">${order.map((o,k)=>`<li class="${o.i===myG?'mine':''}"><span class="rk num">${k+1}</span><b>第 ${o.i+1} 組</b><span>${km?`平均走了 ${km[o.i].toFixed(1)} 公里`:''}</span><span class="num pt">${o.p} 分</span></li>`).join('')}</ol>
+  <p class="small mute">每一站最快全組到齊：第 1 名 5 分、第 2 名 3 分、第 3 名 2 分，其他到齊 1 分；在行程時間前到齊再加 1 分。</p></section>`;
 }
 function stopList(t){
   const P=S.pub,st=P.stops||[];
@@ -436,7 +483,7 @@ function radar(){
 const ro=new ResizeObserver(radar);
 let LM=null,LG=null,fitted=false;
 function mapView(){
-  return `<div class="wrap"><div class="maptop"><p class="small mute">每個人最後回報的位置。紅＝走散求助，虛線圈＝這次還沒報到，灰＝已報到。點圓點看時間和電話。</p><button data-act="fit">全部看得到</button></div><div id="map"></div></div>`;
+  return `<div class="wrap"><div class="maptop"><p class="small mute">每個人最後回報的位置。紅＝走散求助，虛線圈＝這次還沒報到，灰＝已報到。彩色線是移動軌跡，同組同色。點圓點看時間和電話。</p><span><button data-act="trails">${S.trails?'隱藏軌跡':'顯示軌跡'}</button> <button data-act="fit">全部看得到</button></span></div><div id="map"></div></div>`;
 }
 function updateMap(){
   if(!window.L||!$('#map'))return;
@@ -452,6 +499,8 @@ function updateMap(){
     L.circleMarker([p.lat,p.lng],st).bindPopup(html).bindTooltip(c+(nameOf(c)?' '+esc(nameOf(c)):''),{permanent:!ok||lost,direction:'right',offset:[8,0]}).addTo(LG);
     pts.push([p.lat,p.lng]);
   });
+  if(S.trails){const pal=['#e0352a','#1f6feb','#1d7f45','#a742d6','#e07b00','#0aa0a0','#c2185b','#5d4037','#455a64','#7cb342'];
+    codes().forEach(c=>{const l=Object.values(S.tracks[c]||{}).sort((a,b)=>a.t-b.t).map(p=>[p.lat,p.lng]);if(l.length>1)L.polyline(l,{color:pal[Math.floor((parseInt(c.slice(1),10)-1)/gsz())%pal.length],weight:3,opacity:.75}).bindTooltip(c+' '+esc(nameOf(c))).addTo(LG)})}
   if(!fitted&&pts.length){LM.fitBounds(pts,{padding:[40,40],maxZoom:17});fitted=true}
   setTimeout(()=>LM.invalidateSize(),50);
 }
@@ -501,17 +550,16 @@ function listenStudent(){
     if(!S.pub)return fail('這個活動已經結束了。');
     if(prev===undefined)recent.put(T,'student',S.pub.name);
     const id=S.pub.cp?.id||null;
-    if(id!==S.cpSub){
-      if(S.cpSub&&S.me)R(`checkins/${S.cpSub}/${S.me}`).off();
-      S.cpSub=id;S.checks={};
-      if(id&&S.me)R(`checkins/${id}/${S.me}`).on('value',x=>{S.checks=x.val()?{[S.me]:x.val()}:{};render()});
-      if(id&&prev!==undefined&&!S.checks[S.me]){buzz([200,100,200]);beep()}
-    }
+    if(id&&id!==prev&&prev!==undefined&&S.me&&!(S.allChecks[id]||{})[S.me]){buzz([200,100,200]);beep()}
+    if(S.pub.reset&&ls.get('ft-reset-'+T)!==String(S.pub.reset)){ls.set('ft-reset-'+T,String(S.pub.reset));ls.del('ft-trk-'+T)}
+    syncChecks();
     render();
   },e=>fail('讀取失敗，請確認連結是否完整。'));
+  R('checkins').on('value',x=>{S.allChecks=x.val()||{};syncChecks();render()});
 }
 function student(){
   const P=S.pub,C=codes();
+  if(S.sTrail)return `<div class="st"><div class="helpbar"><button data-act="trail">回到報到畫面</button></div><h3>我的移動軌跡</h3><p class="small mute">每次回報（按我到了、回報位置、自動回報）都會記一個點，連成你今天的路線。這些點帶隊老師也看得到，活動結束後刪除。</p><div id="tmap" style="height:60vh;min-height:320px;border-radius:14px"></div><p>共 <b class="num">${pathKm(myTrack()).toFixed(1)}</b> 公里，${myTrack().length} 個點。</p></div>`;
   if(S.sHelp)return `<div class="st"><div class="helpbar"><button data-act="shelp">回到報到畫面</button></div>${HELP_S}<div class="btns"><button class="main" data-act="shelp">回到報到畫面</button></div></div>`;
   const hb='<div class="helpbar"><button data-act="shelp">使用說明</button></div>';
   const inApp=/FBAN|FBAV|FB_IAB|Instagram|Line\//i.test(navigator.userAgent)?'<p class="small" style="background:var(--card);padding:10px 12px;border-radius:10px;margin-top:14px">你是從 FB 或 LINE 打開的。建議點右上角「⋯」選「用瀏覽器開啟」，定位比較準，也會記住你的代號。</p>':'';
@@ -520,15 +568,21 @@ function student(){
     <div class="btns"><button class="big" style="min-height:70px;font-size:24px" data-act="pick">確定</button></div></div>`;
   const stops=P.stops||[],stop=stops[P.stop]||{t:'',p:'等老師公布行程',n:''},nxt=stops[(P.stop||0)+1];
   const cp=P.cp,ok=cp&&S.checks[S.me],showNext=cp&&ok&&nxt;
+  const myG=Math.floor((parseInt(S.me.slice(1),10)-1)/gsz());
+  const {per}=scores(),stamped=new Set(per.filter(x=>(S.allChecks[x.cp.id]||{})[S.me]).map(x=>x.cp.stop));
+  const km=pathKm(myTrack());
+  const stampHtml=stops.length?`<div class="next"><small>我的集章 ${stamped.size}/${stops.length}${stamped.size===stops.length?' · 全部集滿！':''}</small><div class="stamps">${stops.map((s,i)=>`<span class="stamp${stamped.has(i)?' on':''}" title="${esc(s.p)}"><i>${stamped.has(i)?'✓':i+1}</i><small>${esc(s.p)}</small></span>`).join('')}</div><p style="margin-top:10px">我今天走了 <b class="num">${km.toFixed(1)}</b> 公里 · 第 ${myG+1} 組　<button data-act="trail" style="min-height:36px;border-width:1px;font-size:14px">看我的軌跡</button></p></div>`:'';
   const card=showNext?nxt:stop;
   return `<div class="st">
     ${hb}${inApp}<div class="me"><b class="num">${esc(S.me)}</b><button data-act="unpick">不是我</button></div>
     ${cp&&!ok?`<p class="prompt">老師在「${esc(stop.p)}」發起報到</p><button class="big" data-act="here" ${S.busy?'disabled':''}>${S.busy?'定位中…':'我到了'}</button>`:
       ok?`<div class="okbox"><b>已報到 ✓</b>${hm(S.checks[S.me])} · ${esc(stop.p)}</div>`:''}
     ${S.sentLost?`<div class="lostbox"><b>已通知老師</b><br>請留在原地，打電話給老師。<br><button data-act="unlost">我找到大家了</button></div>`:''}
+    ${stampHtml}
     <div class="next"><small>${showNext?'接下來':'現在要去'}</small><h2>${esc(card.p)}</h2><p>${card.t?`<b class="num">${esc(card.t)}</b> 集合`:''}${card.n?' · '+esc(card.n):''}</p></div>
     ${phoneCard()}
     <div class="contact"><b>帶隊老師</b>${P.phones?esc(P.phones):'（老師還沒填聯絡方式）'}</div>
+    ${rankHtml(myG,false)}
     <h3>今日行程</h3>${stopList(false)}
     <h3 style="margin-top:22px">回報位置</h3>
     <div class="rep"><button data-act="report" ${S.busy?'disabled':''}>${S.busy?'定位中…':'回報我的位置'}</button><button class="lostbtn" style="margin:0;min-height:56px" data-act="lost">我走散了</button></div>
@@ -545,10 +599,16 @@ function phoneCard(){
   <label for="myPhone">手機 <small>（可不填）</small></label><input id="myPhone" type="tel" inputmode="tel" autocomplete="tel" maxlength="20" placeholder="09xx-xxx-xxx" value="${esc(ph)}" style="margin-bottom:8px">
   <button data-act="savePhone">儲存</button></div>`;
 }
+async function savePos(p){
+  await R('pos/'+S.me).set({t:TS,...p}).catch(()=>{});
+  if(p.acc<=150){R('tracks/'+S.me).push({t:TS,lat:p.lat,lng:p.lng,acc:p.acc}).catch(()=>{});const tr=myTrack();tr.push([Date.now(),p.lat,p.lng]);ls.set('ft-trk-'+T,JSON.stringify(tr.slice(-600)))}
+}
+const myTrack=()=>{try{return JSON.parse(ls.get('ft-trk-'+T)||'[]')}catch(e){return []}};
+function pathKm(pts){let d=0,last=null;for(const q of pts){if(!last){last=q;continue}const m=dist(rel({lat:q[1],lng:q[2]},{lat:last[1],lng:last[2]}));if(m>=25&&m<5000){d+=m;last=q}}return d/1000}
 async function report(quiet){
   if(S.busy)return false;if(!quiet){S.busy=true;render()}
   const p=await getPos();
-  if(p){await R('pos/'+S.me).set({t:TS,...p}).catch(()=>{});S.lastRep=Date.now();S.lastAcc=p.acc}
+  if(p){await savePos(p);S.lastRep=Date.now();S.lastAcc=p.acc}
   if(!quiet){S.busy=false;render();toast(p?'已回報位置':'抓不到位置，請確認已允許定位')}else render();
   return !!p;
 }
@@ -561,22 +621,35 @@ document.addEventListener('visibilitychange',()=>{if(S.auto&&S.me&&document.visi
 async function checkIn(){
   if(S.busy)return;S.busy=true;render();
   const p=await getPos(),cp=S.pub.cp;
-  if(p){await R('pos/'+S.me).set({t:TS,...p}).catch(()=>{});S.lastRep=Date.now();S.lastAcc=p.acc}
+  if(p){await savePos(p);S.lastRep=Date.now();S.lastAcc=p.acc}
   await R(`checkins/${cp.id}/${S.me}`).set(TS).catch(e=>toast('報到失敗：'+e.message));
   S.busy=false;render();toast(p?'已報到':'已報到（沒抓到位置）');
 }
 async function sendLost(){
   const p=await getPos();
-  if(p)await R('pos/'+S.me).set({t:TS,...p}).catch(()=>{});
+  if(p)await savePos(p);
   await R('lost/'+S.me).set({t:TS});
   S.sentLost=true;render();toast('已通知老師，請留在原地');
 }
 
+let TM=null;
+function drawTrail(){
+  if(!window.L||!$('#tmap'))return;
+  if(TM)try{TM.remove()}catch(e){}
+  TM=L.map('tmap');L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; OpenStreetMap'}).addTo(TM);
+  const pts=myTrack().map(q=>[q[1],q[2]]);
+  if(!pts.length){TM.setView([24.43,118.32],13);return}
+  L.polyline(pts,{color:'#e0a800',weight:5}).addTo(TM);
+  L.circleMarker(pts[0],{radius:7,color:'#141414',fillColor:'#fff',fillOpacity:1}).bindTooltip('起點').addTo(TM);
+  L.circleMarker(pts[pts.length-1],{radius:9,color:'#141414',fillColor:'#ffd21f',fillOpacity:1}).bindTooltip('現在').addTo(TM);
+  TM.fitBounds(pts,{padding:[30,30],maxZoom:17});
+}
 /* ================= 繪製與事件 ================= */
 function render(){
   if(!S.pub)return;
   $('#tripName').textContent=S.pub.name||'';
   tabs();
+  if(S.mode==='student'&&S.sTrail&&$('#tmap'))return;
   if(S.mode==='teacher'&&S.tab==='map'){if(!$('#map'))$('#app').innerHTML=mapView();updateMap();return}
   if(S.mode==='teacher'&&S.editing&&S.tab!=='board')return;
   let h='';
@@ -591,6 +664,7 @@ function render(){
   if(keep!=null&&$('#myPhone'))$('#myPhone').value=keep;
   if(keepN!=null&&$('#myName'))$('#myName').value=keepN;
   const svg=$('#radar');if(svg){ro.disconnect();ro.observe(svg);radar()}
+  if($('#tmap'))drawTrail();
   if(S.tab==='share'&&S.mode==='teacher'&&window.QRCode)new QRCode($('#qr'),{text:base+'?t='+T,width:220,height:220});
 }
 setInterval(()=>document.querySelectorAll('.ago').forEach(e=>e.textContent=ago(+e.dataset.t)),10000);
@@ -617,12 +691,14 @@ document.addEventListener('click',async e=>{
   else if(a==='copy'){try{await navigator.clipboard.writeText(b.dataset.v);toast('已複製')}catch(err){toast('無法自動複製，請長按連結文字複製')}}
   else if(a==='saveSet'){await R('public').update({name:$('#sName').value.trim().slice(0,40),phones:$('#sPh').value.trim().slice(0,300)});toast('已儲存')}
   else if(a==='saveNames'){S.names=$('#sNames').value.split('\n').map(s=>s.trim());ls.set('ft-names-'+T,S.names.join('\n'));toast('名單已存在這支手機')}
-  else if(a==='clearPos')ask('清除所有報到紀錄與位置？','全部學生的名字、位置、電話、報到紀錄與走散警示都會刪除，無法復原。行程會保留。','清除',()=>ask('再確認一次','確定要刪除這次活動的全部位置資料嗎？','確定刪除',async()=>{await Promise.all(['pos','lost','checkins','phones','names'].map(p=>R(p).remove()));await R('public/cp').set(null);toast('位置資料已清除')}));
+  else if(a==='clearPos')ask('清除所有報到紀錄與位置？','全部學生的名字、位置、軌跡、電話、報到紀錄、組別分數與走散警示都會刪除，無法復原。行程會保留。','清除',()=>ask('再確認一次','確定要刪除這次活動的全部位置資料嗎？','確定刪除',async()=>{await Promise.all(['pos','lost','checkins','phones','names','tracks','public/cps'].map(p=>R(p).remove()));await R('public').update({cp:null,reset:TS});toast('位置資料已清除')}));
   else if(a==='delTrip')ask('刪除整個活動？','行程、報到紀錄、位置全部刪除，學生和老師連結都會失效，無法復原。','刪除',()=>ask('再確認一次','真的要刪除「'+(S.pub.name||'這個活動')+'」嗎？','確定刪除',async()=>{await db.ref('trips/'+T).remove();recent.drop(T);ls.del('ft-k-'+T);ls.del('ft-names-'+T);location.href=base}));
-  else if(a==='pick'){S.me=$('#pickCode').value;ls.set('ft-me-'+T,S.me);const ph=ls.get('ft-ph-'+T),nm=ls.get('ft-nm-'+T);if(ph)R('phones/'+S.me).set(ph).catch(()=>{});if(nm)R('names/'+S.me).set(nm).catch(()=>{});S.cpSub='__';listenStudentCp();render()}
-  else if(a==='unpick'){setAuto(false);if(S.cpSub&&S.me)R(`checkins/${S.cpSub}/${S.me}`).off();if(S.me){if(ls.get('ft-ph-'+T))R('phones/'+S.me).remove().catch(()=>{});if(ls.get('ft-nm-'+T))R('names/'+S.me).remove().catch(()=>{})}S.me='';ls.del('ft-me-'+T);render()}
+  else if(a==='pick'){S.me=$('#pickCode').value;ls.set('ft-me-'+T,S.me);const ph=ls.get('ft-ph-'+T),nm=ls.get('ft-nm-'+T);if(ph)R('phones/'+S.me).set(ph).catch(()=>{});if(nm)R('names/'+S.me).set(nm).catch(()=>{});render()}
+  else if(a==='unpick'){setAuto(false);if(S.me){if(ls.get('ft-ph-'+T))R('phones/'+S.me).remove().catch(()=>{});if(ls.get('ft-nm-'+T))R('names/'+S.me).remove().catch(()=>{})}S.me='';ls.del('ft-me-'+T);render()}
   else if(a==='here')checkIn();
   else if(a==='report')report(false);
+  else if(a==='trail'){S.sTrail=!S.sTrail;render();scrollTo(0,0)}
+  else if(a==='trails'){S.trails=!S.trails;fitted=true;updateMap()}
   else if(a==='shelp'){S.sHelp=!S.sHelp;render();scrollTo(0,0)}
   else if(a==='auto'){setAuto(b.checked);toast(b.checked?'已開啟自動回報，畫面請保持開著':'已關閉自動回報')}
   else if(a==='fit')fitAll();
@@ -631,7 +707,7 @@ document.addEventListener('click',async e=>{
   else if(a==='lost')ask('要通知老師你走散了嗎？','會把你現在的位置傳給老師。請留在原地、打給老師。','通知老師',sendLost);
   else if(a==='unlost'){await R('lost/'+S.me).remove();S.sentLost=false;render()}
 });
-function listenStudentCp(){const id=S.pub?.cp?.id;S.cpSub=id||null;S.checks={};if(id&&S.me)R(`checkins/${id}/${S.me}`).on('value',x=>{S.checks=x.val()?{[S.me]:x.val()}:{};render()})}
+function syncChecks(){S.checks=(S.pub?.cp&&S.allChecks[S.pub.cp.id])||{}}
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeDlg()});
 }
 </script>
