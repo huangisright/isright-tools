@@ -76,6 +76,21 @@ h3{font-size:20px;margin:0 0 12px;font-weight:900}
 .miss-list small{color:var(--mute)}
 .miss-list a{color:inherit;font-weight:700}
 .tel{white-space:nowrap}.miss-list .tel{color:var(--red)}
+.ring-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+.ring{border:2px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--card)}
+.ring.far{border-color:var(--red)}.ring.far .rt b{color:var(--red)}
+.ring.mid{border-color:#e07b00}.ring.mid .rt b{color:#b45f00}
+.ring.none{border-style:dashed}
+.ring .rt{display:flex;justify-content:space-between;align-items:baseline;margin:0 0 6px}
+.ring ul{list-style:none;margin:0;padding:0}
+.ring li{padding:6px 0;border-top:1px solid var(--line)}
+.ring li .d{float:right;font-weight:700}
+.ring li small{display:block;color:var(--mute)}
+.ring li small a{color:inherit;font-weight:700}
+.ring li.lost b{color:var(--red)}
+.ring .stale{opacity:.55}
+.ring-pick button{font-size:13px;padding:2px 8px}
+.ring-pick button[aria-pressed=true]{background:var(--y);border-color:var(--y);color:var(--yk)}
 .empty{color:var(--mute);margin:0}
 #radar{width:100%;max-width:420px;aspect-ratio:1;display:block;margin:16px auto 0}
 .stops{list-style:none;margin:0;padding:0}
@@ -451,10 +466,30 @@ function board(){
       ${cp&&cp.lat!=null?'<svg id="radar" role="img" aria-label="學生相對集合點的位置"></svg>':cp?'<p class="small mute">發起報到時沒有取得你的位置，所以畫不出距離圖；每個人的「地圖」連結仍可用。</p>':''}
     </section>
   </div>
+  ${ringsHtml()}
   ${seatTools()}
   ${tasksBoard()}
   ${achHtml(-1,true)}
   <section style="margin:20px 0 40px"><h3>今日行程</h3>${stopList(true)}</section></div>`;
+}
+const RING_SETS=[[30,100],[50,200],[100,300],[200,500]];
+function ringCut(){const v=(ls.get('ft-rings')||'').split(',').map(Number);return v.length===2&&v[0]>0&&v[1]>v[0]?v:[50,200]}
+function ringsHtml(){
+  const cp=S.pub.cp,[a,b]=ringCut();
+  const pick=`<p class="small mute ring-pick">分圈：${RING_SETS.map(([x,y])=>`<button data-act="ring" data-v="${x},${y}" aria-pressed="${x===a&&y===b}">${x}／${y} 公尺</button>`).join(' ')}</p>`;
+  const head=`<section class="lb rings"><h3>離集合點多遠</h3>`;
+  if(!cp)return head+`<p class="empty">先發起報到，才會以你發起時的位置當集合點，依距離分圈列出學生。</p>${pick}</section>`;
+  if(cp.lat==null)return head+`<p class="empty">發起報到時沒有取得你的位置，所以算不出距離。到開闊處按「重新發起報到」再試一次。</p>${pick}</section>`;
+  const C=codes(),rows=[],none=[];
+  C.forEach(c=>{const p=S.pos[c];if(!p||p.lat==null)none.push(c);else rows.push({c,p,d:dist(rel(p,cp))})});
+  rows.sort((x,y)=>y.d-x.d);
+  const bands=[{k:'far',t:`${b} 公尺以外`,f:r=>r.d>b},{k:'mid',t:`${a}–${b} 公尺`,f:r=>r.d>a&&r.d<=b},{k:'near',t:`${a} 公尺內`,f:r=>r.d<=a}];
+  const old=t=>now()-t>10*60*1000;
+  const li=r=>`<li class="${S.lost[r.c]?'lost':''}"><b class="num">${r.c}</b>${nameOf(r.c)?` ${esc(nameOf(r.c))}`:''}<span class="d num">${fmtD(r.d)}</span><small><span class="ago${old(r.p.t)?' stale':''}" data-t="${r.p.t}">${ago(r.p.t)}</span>${S.lost[r.c]?' · <b style="color:var(--red)">走散求助</b>':S.checks[r.c]?' · 已報到':''} · <a href="${mapUrl(r.p)}" target="_blank" rel="noopener">地圖</a></small></li>`;
+  return head+`<p class="small mute">以你發起報到的位置為中心，用每個人最後回報的位置算。時間是位置多久前回報的，超過 10 分鐘會變灰，不一定是現在的位置。</p>
+  <div class="ring-grid">${bands.map(B=>{const L=rows.filter(B.f);return `<div class="ring ${B.k}"><p class="rt"><b>${B.t}</b><span class="num">${L.length} 人</span></p>${L.length?`<ul>${L.map(li).join('')}</ul>`:'<p class="small mute">沒有人</p>'}</div>`}).join('')}
+  <div class="ring none"><p class="rt"><b>沒有位置</b><span class="num">${none.length} 人</span></p>${none.length?`<p class="small">${none.map(c=>`<span class="num">${c}</span>${nameOf(c)?' '+esc(nameOf(c)):''}`).join('、')}</p><p class="small mute">室內或地下室常抓不到定位，是正常的。</p>`:'<p class="small mute">每個人都有位置</p>'}</div></div>
+  ${pick}</section>`;
 }
 function allPos(){
   const C=codes().filter(c=>S.pos[c]).sort((a,b)=>S.pos[b].t-S.pos[a].t);
@@ -928,6 +963,7 @@ document.addEventListener('click',async e=>{
   if(a==='dlgNo')return closeDlg();
   if(a==='dlgYes'){const f=onYes;closeDlg();return f&&f()}
   if(a==='tab'){S.editing=false;S.tab=b.dataset.v;history.replaceState(null,'',base+'?t='+T+(S.tab==='board'?'':'#'+S.tab));render();scrollTo(0,0)}
+  else if(a==='ring'){ls.set('ft-rings',b.dataset.v);render()}
   else if(a==='start')startCheck(false);
   else if(a==='startPrac')startCheck(true);
   else if(a==='goLive')ask('開始正式出隊？','練習時的報到紀錄和軌跡會清掉，接下來的報到才算集章和徽章。還沒完成新手任務的學生仍然可以正常報到。','開始',goLive);
