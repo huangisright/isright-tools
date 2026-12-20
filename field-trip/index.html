@@ -97,6 +97,9 @@ h3{font-size:20px;margin:0 0 12px;font-weight:900}
 .missd .mmore{font-size:13px;font-weight:700;white-space:nowrap;text-decoration:underline}
 .ring-pick button[aria-pressed=true]{background:var(--y);border-color:var(--y);color:var(--yk)}
 .empty{color:var(--mute);margin:0}
+.homeline{font-size:15px;line-height:1.7;margin:6px 0 0}
+.homeline small{color:var(--mute);font-size:13px}
+.band.home{background:var(--card);color:inherit}.band.home .bar i{background:var(--ok)}.band.home.done{background:var(--ok);color:#fff}
 #radar{width:100%;max-width:420px;aspect-ratio:1;display:block;margin:16px auto 0}
 .stops{list-style:none;margin:0;padding:0}
 .stops li{display:grid;grid-template-columns:54px minmax(0,1fr) auto;gap:2px 12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
@@ -262,6 +265,8 @@ const HELP_T=`<div class="guide">
 <li>全員到齊看板轉綠，按<b>前往下一站</b>。</li>
 </ol>
 <p>學生手機沒電或沒帶、但老師確認他在場：在看板點他的代號，選「手動報到」。點錯再點一次可取消。</p>
+<h4>放學回家：到家報平安</h4>
+<p>在看板按<b>發起到家報平安</b>，學生手機出現「我到家了」。看板列出已到家（含時間）和還沒到家的人。這一步只記時間，不記位置，學生頁面也不再自動回報位置。家長打電話說到家了，點代號可幫他標記。按「結束到家報平安」回到一般看板。</p>
 <h4>有人走散或脫隊</h4>
 <ul>
 <li>學生按「我走散了」：老師手機震動、響一聲，看板上方出現紅色警示，寫著離集合點多遠、哪個方向。按「打給他」撥號、按「地圖」導航，找到後按「已找到」。</li>
@@ -314,6 +319,8 @@ const HELP_S=`<div class="guide">
 <p>每一站<b>最快全組到齊</b>的組拿「⚡ 閃電集合」，集合時間前到齊拿「⏱ 準時到齊」，同組要互相提醒。老師有時會發<b>估算挑戰</b>或<b>快閃任務</b>，頁面最上面會出現題目，全組討論後送一個答案。每報到一站就集一個章，頁面上也看得到你今天走了幾公里、你的移動軌跡。活動結束後可以按「今日回顧」看全部成果。</p>
 <h4>自由活動或先離隊</h4>
 <p>打開<b>自動回報</b>，每 2 分鐘會把位置傳給老師。畫面要開著，鎖螢幕就不會回報。也可以隨時按<b>回報我的位置</b>。</p>
+<h4>放學回家</h4>
+<p>老師發起「到家報平安」後，到家時按<b>我到家了</b>。只會告訴老師你到家的時間，不會傳你的位置。</p>
 <h4>小提醒</h4>
 <ul>
 <li>關掉頁面再打開，資料都還在，不用重填。</li>
@@ -344,6 +351,8 @@ const n=()=>S.pub?.n||20, gsz=()=>S.pub?.g||4;
 const codes=()=>Array.from({length:n()},(_,i)=>'A'+pad(i+1));
 const groups=()=>{const c=codes(),g=[];for(let i=0;i<c.length;i+=gsz())g.push(c.slice(i,i+gsz()));return g};
 const nameOf=c=>S.names[parseInt(c.slice(1),10)-1]||S.snames[c]||'';
+/* 到家報平安：一次 id 以 home 開頭的報到（rand 不會產生 o，一般報到不會撞到）。只記時間，不記位置，也不算集章。 */
+const isHome=cp=>!!cp&&/^home/.test(cp.id||'');
 
 /* ================= 進入點 ================= */
 (async()=>{
@@ -432,6 +441,10 @@ async function startCheck(practice){
   await R('public').update({cp:{id,t:TS,...pr,...(p?{lat:p.lat,lng:p.lng}:{})},['cps/'+id]:{stop:S.pub.stop||0,t:TS,...pr,...(p?{lat:p.lat,lng:p.lng}:{})}});
   S.busy=false;toast((practice?'已發起練習報到':'已發起報到')+(p?'':'（沒抓到你的位置，距離無法計算）'));
 }
+async function startHome(){
+  await R('public').update({cp:{id:'home'+rand(4),t:TS}});
+  toast('已發起到家報平安');
+}
 async function goStop(i){const max=(S.pub.stops||[]).length-1;const old=S.pub.cp?.id;await R('public').update({stop:Math.max(0,Math.min(max,i)),cp:null})}
 
 function tabs(){
@@ -441,6 +454,7 @@ function tabs(){
 
 function board(){
   if(S.pub.mode==='practice')return practiceBoard();
+  if(isHome(S.pub.cp))return homeBoard();
   const P=S.pub,stops=P.stops||[],stop=stops[P.stop]||{t:'',p:'（還沒有行程）',n:'先到「行程」加上第一站'};
   const C=codes(),cp=P.cp,nOk=C.filter(c=>S.checks[c]).length,done=cp&&nOk===C.length;
   const lost=Object.keys(S.lost).filter(c=>C.includes(c));
@@ -459,6 +473,7 @@ function board(){
     <div class="acts">
       ${done&&P.stop<stops.length-1?`<button class="main" data-act="next">前往下一站：${esc(stops[P.stop+1].p)}</button>`:`<button class="main" data-act="start">${cp?'重新發起報到':'發起報到'}</button>`}
       ${cp&&!done&&P.stop<stops.length-1?`<button data-act="next">直接前往下一站</button>`:''}
+      <button data-act="home">發起到家報平安</button>
     </div>
   </div></section>
   <div class="wrap"><div class="grid">
@@ -478,6 +493,38 @@ function board(){
   ${tasksBoard()}
   ${achHtml(-1,true)}
   <section style="margin:20px 0 40px"><h3>今日行程</h3>${stopList(true)}</section></div>`;
+}
+function homeBoard(){
+  const P=S.pub,cp=P.cp,C=codes();
+  const okC=C.filter(c=>S.checks[c]).sort((a,b)=>S.checks[a]-S.checks[b]),nOk=okC.length,done=nOk===C.length;
+  const lost=Object.keys(S.lost).filter(c=>C.includes(c));
+  const missing=C.filter(c=>!S.checks[c]);
+  const label=c=>`${c}${nameOf(c)?' '+esc(nameOf(c)):''}`;
+  const tel=c=>S.phones[c]?`<a class="tel" href="tel:${esc(S.phones[c].replace(/[^0-9+]/g,''))}">打給他 ${esc(S.phones[c])}</a>`:'<span class="mute">沒留電話</span>';
+  const where=c=>{const p=S.pos[c];return p?`<span class="ago" data-t="${p.t}">${ago(p.t)}</span> · <a href="${mapUrl(p)}" target="_blank" rel="noopener">地圖</a> · `:''};
+  const cls=c=>S.lost[c]?'lost':S.checks[c]?'ok':'miss';
+  const ml=missing.filter(c=>S.lost[c]),mr=missing.filter(c=>!S.lost[c]);
+  const row=c=>`<li><span class="c num${S.lost[c]?' r':''}">${c}${nameOf(c)?`<small>${esc(nameOf(c))}</small>`:''}</span><span>${S.lost[c]?'<b style="color:var(--red)">按了走散求助</b>':'還沒報平安'}</span><small>${S.lost[c]?where(c):''}${tel(c)}</small></li>`;
+  return `
+  ${lost.length?`<div class="alert"><div class="wrap">${lost.map(c=>`<p><b>⚠ ${label(c)} 按了「我走散了」</b><span>${where(c)}${tel(c)}</span><button data-act="found" data-c="${c}">已找到</button></p>`).join('')}</div></div>`:''}
+  <section class="band home${done?' done':''}"><div class="wrap">
+    <div><small>放學回家${cp.t?' · '+hm(cp.t)+' 發起':''}</small><h2>到家報平安</h2></div>
+    <div class="count num"><b>${nOk}</b><span>/${C.length}</span></div>
+    <p class="note">${done?'全員都到家了。':`還有 ${C.length-nOk} 人還沒報平安。`}只記到家時間，不記位置。</p>
+    <div class="bar"><i style="width:${nOk/C.length*100}%"></i></div>
+    <div class="acts"><button data-act="endHome">結束到家報平安</button></div>
+  </div></section>
+  <div class="wrap"><div class="grid">
+    <section><h3>還沒到家（${missing.length}）</h3>
+      ${missing.length?`${ml.length?`<ul class="miss-list">${ml.map(row).join('')}</ul>`:''}${mr.length?`<details class="missd"${S.missOpen?' open':''}><summary data-act="missToggle"><span class="mline">${mr.map(c=>`<b class="num">${c}</b>${nameOf(c)?' '+esc(nameOf(c)):''}`).join('、')}</span><span class="mmore">${S.missOpen?'收起':'看電話'}</span></summary><ul class="miss-list">${mr.map(row).join('')}</ul></details>`:''}`:'<p class="empty">全部到家了。</p>'}
+      <h3 style="margin-top:22px">已到家（${nOk}）</h3>
+      ${nOk?`<p class="homeline">${okC.map(c=>`<b class="num">${c}</b>${nameOf(c)?' '+esc(nameOf(c)):''} <small class="num">${hm(S.checks[c])}</small>`).join('、')}</p>`:'<p class="empty">還沒有人報平安。</p>'}
+    </section>
+    <section><h3>各組狀況</h3>
+      <div class="groups">${groups().map((g,i)=>`<div class="g"><p><b>第 ${i+1} 組</b><span class="num">${g.filter(c=>S.checks[c]).length}/${g.length}</span></p><div class="chips">${g.map(c=>`<button class="chip num ${cls(c)}" data-act="chip" data-c="${c}">${c}${nameOf(c)?`<small>${esc(nameOf(c))}</small>`:''}</button>`).join('')}</div></div>`).join('')}</div>
+      <p class="legend">黑底＝已到家　虛線＝還沒報平安　紅色＝走散求助。家長或學生打電話說到家了，點代號可幫他標記。</p>
+    </section>
+  </div></div>`;
 }
 const RING_SETS=[[30,100],[50,200],[100,300],[200,500]];
 function ringCut(){const v=(ls.get('ft-rings')||'').split(',').map(Number);return v.length===2&&v[0]>0&&v[1]>v[0]?v:[50,200]}
@@ -685,7 +732,7 @@ function listenStudent(){
   R('public').on('value',s=>{
     const prev=S.pub?.cp?.id;S.pub=s.val();
     if(!S.pub)return fail('這個活動已經結束了。');
-    if(prev===undefined)recent.put(T,'student',S.pub.name);
+    if(prev===undefined){recent.put(T,'student',S.pub.name);if(S.auto&&S.me)report(true)}
     const id=S.pub.cp?.id||null;
     if(id&&id!==prev&&prev!==undefined&&S.me&&!(S.allChecks[id]||{})[S.me]){buzz([200,100,200]);beep()}
     if(S.pub.reset&&ls.get('ft-reset-'+T)!==String(S.pub.reset)){ls.set('ft-reset-'+T,String(S.pub.reset));ls.del('ft-trk-'+T)}
@@ -767,7 +814,7 @@ function student(){
   if(!S.me)return `<div class="st">${hb}${inApp}<h3 style="margin-top:30px">你是第幾組？</h3><p class="empty">選你的組別，系統會自動給你位子。選一次就好，之後會記住。</p>
     <div class="btns" style="flex-direction:column;align-items:stretch">${groups().map((g,i)=>{const f=freeIn(i).length;return `<button class="big" style="min-height:64px;font-size:22px" data-act="pickG" data-g="${i}" ${f&&!S.busy?'':'disabled'}>第 ${i+1} 組${f?'':'（已滿，請找老師）'}</button>`}).join('')}</div></div>`;
   const stops=P.stops||[],stop=stops[P.stop]||{t:'',p:'等老師公布行程',n:''},nxt=stops[(P.stop||0)+1];
-  const cp=P.cp,ok=cp&&S.checks[S.me],showNext=cp&&ok&&nxt;
+  const cp=P.cp,ok=cp&&S.checks[S.me],showNext=cp&&ok&&nxt&&!isHome(cp);
   const myG=Math.floor((parseInt(S.me.slice(1),10)-1)/gsz());
   const per=stopResults(),stamped=new Set(per.filter(x=>(S.allChecks[x.cp.id]||{})[S.me]).map(x=>x.cp.stop));
   const km=pathKm(myTrack());
@@ -775,7 +822,8 @@ function student(){
   const card=showNext?nxt:stop;
   return `<div class="st">
     ${hb}${inApp}<div class="me"><b>第 ${myG+1} 組 <small class="num mute" style="font-size:16px">${esc(S.me)}</small></b><button data-act="unpick">選錯組了</button></div>
-    ${cp&&!ok?`<p class="prompt">${cp&&cp.practice?'老師發起了<b>練習報到</b>，按下面的按鈕試試看':`老師在「${esc(stop.p)}」發起報到`}</p><button class="big" data-act="here" ${S.busy?'disabled':''}>${S.busy?'定位中…':'我到了'}</button>`:
+    ${isHome(cp)?(ok?`<div class="okbox"><b>已報平安 ✓</b>${hm(S.checks[S.me])} 到家，辛苦了！</div>`:`<p class="prompt">老師請大家<b>到家後報平安</b></p><button class="big" data-act="homeIn" ${S.busy?'disabled':''}>${S.busy?'傳送中…':'我到家了'}</button><p class="small mute">只會告訴老師你到家的時間，不會傳你的位置。</p>`):
+    cp&&!ok?`<p class="prompt">${cp&&cp.practice?'老師發起了<b>練習報到</b>，按下面的按鈕試試看':`老師在「${esc(stop.p)}」發起報到`}</p><button class="big" data-act="here" ${S.busy?'disabled':''}>${S.busy?'定位中…':'我到了'}</button>`:
       ok?`<div class="okbox"><b>已報到 ✓</b>${hm(S.checks[S.me])} · ${esc(stop.p)}</div>`:''}
     ${S.sentLost?`<div class="lostbox"><b>已通知老師</b><br>請留在原地，打電話給老師。<br><button data-act="unlost">我找到大家了</button></div>`:''}
     ${P.mode==='practice'?pracCard():tasksStudent(myG)}
@@ -785,11 +833,13 @@ function student(){
     <div class="contact"><b>帶隊老師</b>${P.phones?esc(P.phones):'（老師還沒填聯絡方式）'}</div>
     ${P.mode==='practice'?'':achHtml(myG,false)}
     <h3>今日行程</h3>${stopList(false)}
-    <h3 style="margin-top:22px">回報位置</h3>
+    ${isHome(cp)?`<h3 style="margin-top:22px">回家路上</h3>
+    <p class="small mute">已經放學，這個頁面不會再自動回報位置。路上需要幫忙，可以按「我走散了」或直接打給老師。</p>
+    <div class="rep"><button class="lostbtn" style="margin:0;min-height:56px" data-act="lost">我走散了</button></div>`:`<h3 style="margin-top:22px">回報位置</h3>
     <div class="rep"><button data-act="report" ${S.busy?'disabled':''}>${S.busy?'定位中…':'回報我的位置'}</button><button class="lostbtn" style="margin:0;min-height:56px" data-act="lost">我走散了</button></div>
     <label class="sw"><input type="checkbox" id="auto" data-act="auto" ${S.auto?'checked':''}> 自動回報（畫面開著時每 2 分鐘一次）</label>
     <p class="small mute">${S.lastRep?`上次回報：${hm(S.lastRep)}${S.lastAcc?`（誤差約 ${S.lastAcc} 公尺）`:''}`:'還沒回報過位置'}。自由活動或脫隊時，請打開自動回報，手機不要鎖螢幕。</p>
-    <p class="small mute">位置只在你按按鈕或開著自動回報時才傳。名字、位置和電話只有帶隊老師看得到，活動結束後會刪除。</p>
+    <p class="small mute">位置只在你按按鈕或開著自動回報時才傳。名字、位置和電話只有帶隊老師看得到，活動結束後會刪除。</p>`}
   </div>`;
 }
 function pracCard(){
@@ -817,6 +867,7 @@ async function savePos(p){
 const myTrack=()=>{try{return JSON.parse(ls.get('ft-trk-'+T)||'[]')}catch(e){return []}};
 function pathKm(pts){let d=0,last=null;for(const q of pts){if(!last){last=q;continue}const m=dist(rel({lat:q[1],lng:q[2]},{lat:last[1],lng:last[2]}));if(m>=25&&m<5000){d+=m;last=q}}return d/1000}
 async function report(quiet){
+  if(quiet&&(!S.pub||isHome(S.pub.cp)))return false; // 到家報平安時不自動回報位置
   if(S.busy)return false;if(!quiet){S.busy=true;render()}
   const p=await getPos();
   if(p){await savePos(p);S.lastRep=Date.now();S.lastAcc=p.acc}
@@ -835,6 +886,12 @@ async function checkIn(){
   if(p){await savePos(p);S.lastRep=Date.now();S.lastAcc=p.acc}
   await R(`checkins/${cp.id}/${S.me}`).set(TS).catch(e=>toast('報到失敗：'+e.message));
   S.busy=false;render();toast(p?'已報到':'已報到（沒抓到位置）');
+}
+async function homeIn(){
+  const cp=S.pub.cp;if(!isHome(cp)||S.busy||!S.me)return;
+  S.busy=true;render();
+  let okk=true;await R(`checkins/${cp.id}/${S.me}`).set(TS).catch(e=>{okk=false;toast('送不出去：'+e.message)});
+  S.busy=false;render();if(okk)toast('已報平安，辛苦了！');
 }
 async function sendLost(){
   const p=await getPos();
@@ -974,6 +1031,9 @@ document.addEventListener('click',async e=>{
   else if(a==='ring'){ls.set('ft-rings',b.dataset.v);render()}
   else if(a==='start')startCheck(false);
   else if(a==='startPrac')startCheck(true);
+  else if(a==='home')ask('發起到家報平安？','學生手機會出現「我到家了」按鈕，按了只記到家時間，不記位置。現在這次報到會結束。','發起',startHome);
+  else if(a==='endHome')ask('結束到家報平安？','學生的「我到家了」按鈕會收起來，看板回到一般報到畫面。','結束',()=>R('public').update({cp:null}));
+  else if(a==='homeIn')homeIn();
   else if(a==='goLive')ask('開始正式出隊？','練習時的報到紀錄和軌跡會清掉，接下來的報到才算集章和徽章。還沒完成新手任務的學生仍然可以正常報到。','開始',goLive);
   else if(a==='backPrac')ask('回到練習模式？','新加入的學生可以先練習。已經有的正式報到紀錄會保留。','回到練習模式',()=>R('public').update({mode:'practice',cp:null}));
   else if(a==='testLoc'){const ok=await report(false);if(!ok)S.locHelp=true;render()}
@@ -981,7 +1041,11 @@ document.addEventListener('click',async e=>{
   else if(a==='go')goStop(+b.dataset.i);
   else if(a==='chip'){
     if(!S.pub.cp)return toast('先發起報到');
-    if(S.checks[c])ask(`取消 ${c} 的報到？`,'他會回到「未報到」。','取消報到',()=>R(`checkins/${S.pub.cp.id}/${c}`).remove());
+    if(isHome(S.pub.cp)){
+      if(S.checks[c])ask(`取消 ${c} 的到家紀錄？`,'他會回到「還沒報平安」。','取消',()=>R(`checkins/${S.pub.cp.id}/${c}`).remove());
+      else ask(`把 ${c} 標記為已到家？`,'用在家長或學生打電話說已經到家時。','標記已到家',()=>R(`checkins/${S.pub.cp.id}/${c}`).set(TS));
+    }
+    else if(S.checks[c])ask(`取消 ${c} 的報到？`,'他會回到「未報到」。','取消報到',()=>R(`checkins/${S.pub.cp.id}/${c}`).remove());
     else ask(`幫 ${c} 手動報到？`,'用在學生手機沒電或沒帶手機、但老師已確認他在場時。','手動報到',()=>R(`checkins/${S.pub.cp.id}/${c}`).set(TS));
   }
   else if(a==='found')ask(`${c} 已經找到了？`,'會關掉這個走散警示。','已找到',()=>R('lost/'+c).remove());
