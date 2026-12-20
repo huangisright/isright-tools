@@ -90,6 +90,11 @@ h3{font-size:20px;margin:0 0 12px;font-weight:900}
 .ring li.lost b{color:var(--red)}
 .ring .stale{opacity:.55}
 .ring-pick button{font-size:13px;padding:2px 8px}
+.missd{border-bottom:1px solid var(--line)}
+.missd summary{list-style:none;cursor:pointer;display:flex;gap:10px;align-items:baseline;padding:10px 0;min-height:32px}
+.missd summary::-webkit-details-marker{display:none}
+.missd .mline{flex:1;min-width:0;font-size:15px;line-height:1.6}
+.missd .mmore{font-size:13px;font-weight:700;white-space:nowrap;text-decoration:underline}
 .ring-pick button[aria-pressed=true]{background:var(--y);border-color:var(--y);color:var(--yk)}
 .empty{color:var(--mute);margin:0}
 #radar{width:100%;max-width:420px;aspect-ratio:1;display:block;margin:16px auto 0}
@@ -462,7 +467,9 @@ function board(){
       <p class="legend">黑底＝已報到　虛線＝未報到　紅色＝走散求助。學生手機沒電時，點代號可幫他手動報到。</p>
     </section>
     <section><h3>${cp?`還沒報到（${missing.length}）`:'最後回報位置'}</h3>
-      ${cp?(missing.length?`<ul class="miss-list">${missing.map(c=>`<li><span class="c num${S.lost[c]?' r':''}">${c}${nameOf(c)?`<small>${esc(nameOf(c))}</small>`:''}</span><span>${S.lost[c]?'<b style="color:var(--red)">按了走散求助</b>':'未報到'}</span><small>${where(c)}${tel(c)}</small></li>`).join('')}</ul>`:'<p class="empty">全部到齊。</p>'):allPos()}
+      ${cp?(missing.length?(()=>{const row=c=>`<li><span class="c num${S.lost[c]?' r':''}">${c}${nameOf(c)?`<small>${esc(nameOf(c))}</small>`:''}</span><span>${S.lost[c]?'<b style="color:var(--red)">按了走散求助</b>':'未報到'}</span><small>${where(c)}${tel(c)}</small></li>`;
+        const ml=missing.filter(c=>S.lost[c]),mr=missing.filter(c=>!S.lost[c]);
+        return `${ml.length?`<ul class="miss-list">${ml.map(row).join('')}</ul>`:''}${mr.length?`<details class="missd"${S.missOpen?' open':''}><summary data-act="missToggle"><span class="mline">${mr.map(c=>`<b class="num">${c}</b>${nameOf(c)?' '+esc(nameOf(c)):''}`).join('、')}</span><span class="mmore">${S.missOpen?'收起':'看位置和電話'}</span></summary><ul class="miss-list">${mr.map(row).join('')}</ul></details>`:''}`})():'<p class="empty">全部到齊。</p>'):allPos()}
       ${cp&&cp.lat!=null?'<svg id="radar" role="img" aria-label="學生相對集合點的位置"></svg>':cp?'<p class="small mute">發起報到時沒有取得你的位置，所以畫不出距離圖；每個人的「地圖」連結仍可用。</p>':''}
     </section>
   </div>
@@ -963,6 +970,7 @@ document.addEventListener('click',async e=>{
   if(a==='dlgNo')return closeDlg();
   if(a==='dlgYes'){const f=onYes;closeDlg();return f&&f()}
   if(a==='tab'){S.editing=false;S.tab=b.dataset.v;history.replaceState(null,'',base+'?t='+T+(S.tab==='board'?'':'#'+S.tab));render();scrollTo(0,0)}
+  else if(a==='missToggle'){e.preventDefault();S.missOpen=!S.missOpen;render()}
   else if(a==='ring'){ls.set('ft-rings',b.dataset.v);render()}
   else if(a==='start')startCheck(false);
   else if(a==='startPrac')startCheck(true);
